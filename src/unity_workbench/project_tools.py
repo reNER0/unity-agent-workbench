@@ -1,0 +1,94 @@
+"""Shared Unity project operations for the CLI and the MCP server."""
+
+from pathlib import Path
+
+from .unity import Unity
+
+READ_ROOTS = {"Assets", "Packages", "ProjectSettings", "docs"}
+READ_FILES = {"README.md", "AGENTS.md"}
+TEXT_EXTENSIONS = {".cs", ".json", ".asmdef", ".asmref", ".md", ".txt",
+                   ".unity", ".prefab", ".asset", ".meta", ".shader", ".uxml", ".uss"}
+WRITABLE_ROOTS = {"Assets", "ProjectSettings"}
+
+
+class ProjectTools:
+    def __init__(self, unity: Unity):
+        self.unity = unity
+        self.workspace = unity.workspace
+
+    def _project_path(self, name: str) -> Path:
+        relative = Path(name)
+        if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+            raise ValueError("Provide a relative path inside the Unity project.")
+        if any(part.startswith(".") for part in relative.parts):
+            raise ValueError("Hidden paths are excluded.")
+        if relative.parts[0] not in READ_ROOTS and name not in READ_FILES:
+            raise ValueError("Path is outside the accessible project roots.")
+        path = self.workspace.project / relative
+        if not path.resolve().is_relative_to(self.workspace.project):
+            raise ValueError("Path resolves outside the project.")
+        return path
+
+    def list_files(self, query: str = "") -> list[str]:
+        """List accessible text assets whose path contains the query."""
+        paths = []
+        root = self.workspace.project
+        for scope in sorted(READ_ROOTS | READ_FILES):
+            for path in (root / scope).rglob("*") if (root / scope).is_dir() else [root / scope]:
+                name = path.relative_to(root).as_posix()
+                if (path.is_file() and path.suffix.lower() in TEXT_EXTENSIONS
+                        and not any(part.startswith(".") for part in Path(name).parts)
+                        and query.casefold() in name.casefold()):
+                    paths.append(name)
+                    if len(paths) == 200:
+                        return paths
+        return paths
+
+    def read_file(self, path: str, start_line: int = 1) -> dict:
+        """Read a window of up to 200 lines from a project text asset."""
+        candidate = self._project_path(path)
+        if start_line < 1:
+            raise ValueError("start_line must be at least one.")
+        if candidate.suffix.lower() not in TEXT_EXTENSIONS or not candidate.is_file():
+            raise ValueError("Expected a supported text file.")
+        if candidate.stat().st_size > 2_000_000:
+            raise ValueError("File exceeds the 2 MB read limit.")
+        lines = candidate.read_text(encoding="utf-8").splitlines()
+        return {"path": path, "start_line": start_line, "total_lines": len(lines),
+                "text": "\n".join(lines[start_line - 1:start_line + 199])[:24000]}
+
+    def apply_patch(self, patch: str) -> dict:
+        """Apply a unified Git patch to text assets in the working copy."""
+        if len(patch) > 160000:
+            raise ValueError("Patch exceeds the size limit.")
+        if any(line.startswith(("rename from ", "copy from ", "old mode ", "new mode ",
+                                "GIT binary patch"))
+               for line in patch.splitlines()):
+            raise ValueError("Use a text patch without renames, copies or mode changes.")
+        stats = self.workspace.git("apply", "--numstat", "-z", "-", patch=patch)
+        entries = stats.rstrip("\0").split("\0") if stats else []
+        if not entries:
+            raise ValueError("Patch contains no file changes.")
+        for entry in entries:
+            added, removed, name = entry.split("\t", 2)
+            path = self._project_path(name)
+            if (not added.isdecimal() or not removed.isdecimal()
+                    or Path(name).parts[0] not in WRITABLE_ROOTS
+                    or path.suffix.lower() not in TEXT_EXTENSIONS):
+                raise ValueError(f"Unsupported patch path: {name}")
+        self.workspace.git("apply", "--check", "-", patch=patch)
+        self.workspace.git("apply", "-", patch=patch)
+        return {"ok": True, "files": len(entries)}
+
+    def run_unity(self, operation: str) -> dict:
+        """Run compile, editmode, playmode or build and return the evidence paths."""
+        return self.unity.execute(operation)
+
+    def read_log(self, path: str) -> str:
+        """Read the last 16 KB of a log from this run."""
+        candidate = Path(path).resolve()
+        if not candidate.is_relative_to(self.workspace.artifacts) or candidate.suffix != ".log":
+            raise ValueError("Expected a log from the current run artifacts.")
+        with candidate.open("rb") as stream:
+            stream.seek(max(0, candidate.stat().st_size - 16000))
+            return stream.read(16000).decode("utf-8", errors="replace")
