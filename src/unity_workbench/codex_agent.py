@@ -4,9 +4,11 @@ import json
 import os
 import shutil
 import subprocess
+from threading import Lock
 from pathlib import Path
 
 from .agent import PLAN_FORMAT
+from .planning import QA_PLAN_FORMAT, QA_PLAN_INSTRUCTIONS
 from .review import REVIEW_FORMAT, REVIEW_INSTRUCTIONS
 from .workspace import Workspace
 
@@ -19,6 +21,7 @@ class CodexAgent:
         self.binary = executable
         self.workspace = workspace
         self.turn = 0
+        self.turn_lock = Lock()
         self.effort = effort
         self.env = {key: value for key, value in os.environ.items()
                     if not key.startswith("OPENAI_") and key != "CODEX_API_KEY"}
@@ -30,11 +33,15 @@ class CodexAgent:
         if login.returncode or "logged in using chatgpt" not in status:
             raise ValueError("Codex mode requires ChatGPT sign-in. Run codex login and choose ChatGPT.")
 
-    def run(self, prompt: str, *, planning: bool = False, reviewing: bool = False) -> str:
-        self.turn += 1
+    def run(self, prompt: str, *, planning: bool = False, reviewing: bool = False,
+            qa_planning: bool = False) -> str:
+        with self.turn_lock:
+            self.turn += 1
+            turn = self.turn
         output = self.workspace.artifacts
-        response = output / f"codex-{self.turn}-response.txt"
-        mode = "read-only" if planning or reviewing else "workspace-write"
+        response = output / f"codex-{turn}-response.txt"
+        read_only = planning or reviewing or qa_planning
+        mode = "read-only" if read_only else "workspace-write"
         command = [
             self.binary, "exec", "--ephemeral", "--ignore-user-config",
             "--sandbox", mode, "--cd", str(self.workspace.project),
@@ -42,8 +49,9 @@ class CodexAgent:
         ]
         if self.effort:
             command += ["-c", f'model_reasoning_effort="{self.effort}"']
-        if planning or reviewing:
-            response_format = REVIEW_FORMAT if reviewing else PLAN_FORMAT
+        if read_only:
+            response_format = (QA_PLAN_FORMAT if qa_planning else
+                               REVIEW_FORMAT if reviewing else PLAN_FORMAT)
             schema = output / f"{response_format['name']}.schema.json"
             schema.write_text(json.dumps(response_format["schema"]), encoding="utf-8")
             command += ["--output-schema", str(schema)]
@@ -61,15 +69,17 @@ class CodexAgent:
         )
         if reviewing:
             instruction = REVIEW_INSTRUCTIONS + "\n\n"
-        with (output / f"codex-{self.turn}-events.jsonl").open("w", encoding="utf-8") as events:
-            with (output / f"codex-{self.turn}-stderr.log").open("w", encoding="utf-8") as errors:
+        if qa_planning:
+            instruction = QA_PLAN_INSTRUCTIONS + "\n\n"
+        with (output / f"codex-{turn}-events.jsonl").open("w", encoding="utf-8") as events:
+            with (output / f"codex-{turn}-stderr.log").open("w", encoding="utf-8") as errors:
                 process = subprocess.run(
                     [*command, "-"], input=instruction + prompt, text=True, env=self.env,
                     cwd=self.workspace.project, stdout=events, stderr=errors, timeout=600,
                 )
         if process.returncode or not response.is_file():
             raise RuntimeError(f"Codex CLI failed (exit {process.returncode}). "
-                               f"See codex-{self.turn}-stderr.log and codex-{self.turn}-events.jsonl.")
+                               f"See codex-{turn}-stderr.log and codex-{turn}-events.jsonl.")
         final = response.read_text(encoding="utf-8").strip()
         if not final:
             raise RuntimeError("Codex CLI returned an empty response.")

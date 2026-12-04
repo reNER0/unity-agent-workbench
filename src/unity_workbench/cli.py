@@ -14,6 +14,7 @@ from openai import OpenAIError
 from .agent import MODEL, Agent
 from .codex_agent import CodexAgent
 from .knowledge import retrieve
+from .planning import parallel_plan
 from .project_tools import ProjectTools
 from .review import assess
 from .unity import BUILD_TARGETS, Unity
@@ -48,6 +49,8 @@ def _parse_args() -> argparse.Namespace:
                         help="Stop further API calls after estimated spending reaches this amount")
     parser.add_argument("--approval-stdin", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--case-id", help="Label the resulting report with a benchmark case ID")
+    parser.add_argument("--parallel-plan", action="store_true",
+                        help="Run read-only implementation and test planning concurrently in Codex mode")
     parser.add_argument("--review", action="store_true", help="Review agent changes after Unity checks")
     parser.add_argument("--review-diff", type=Path,
                         help="Review an existing patch after --verify-only Unity checks")
@@ -57,6 +60,8 @@ def _parse_args() -> argparse.Namespace:
         parser.error("--api-budget-usd must be finite and positive")
     if options.codex_effort and options.backend != "codex":
         parser.error("--codex-effort requires --backend codex")
+    if options.parallel_plan and (options.backend != "codex" or options.verify_only):
+        parser.error("--parallel-plan requires a Codex task run")
     if options.review_diff and not options.verify_only:
         parser.error("--review-diff requires --verify-only")
     if options.review and options.verify_only:
@@ -126,7 +131,14 @@ def _execute(args: argparse.Namespace) -> int:
         for reference in report["sources"]:
             print(f"Project context: {reference['path']}:{reference['line']}")
         context = {"task": args.task, "retrieved_project_notes": notes}
-        plan = json.loads(agent.run(json.dumps(context, ensure_ascii=False), planning=True))
+        planning_prompt = json.dumps(context, ensure_ascii=False)
+        if args.parallel_plan:
+            print("Planning in parallel: implementation and test design", flush=True)
+            plan, quality, overlap = parallel_plan(agent, planning_prompt)
+            plan["quality_plan"] = quality
+            report["planning"] = {"roles": ["implementation", "test_design"], "overlap_seconds": overlap}
+        else:
+            plan = json.loads(agent.run(planning_prompt, planning=True))
         report["plan"] = plan
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         approval_started = time.monotonic()
