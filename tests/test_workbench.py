@@ -13,6 +13,7 @@ from openai import OpenAI
 from unity_workbench.agent import Agent
 from unity_workbench.evaluation import summarize
 from unity_workbench.knowledge import retrieve
+from unity_workbench.planning import parallel_plan
 from unity_workbench.project_tools import ProjectTools
 from unity_workbench.review import assess
 from unity_workbench.unity import Unity
@@ -80,6 +81,42 @@ class WorkbenchTests(unittest.TestCase):
         self.assertEqual([entry["configuration"] for entry in results], ["low", "medium"])
         self.assertEqual(results[0]["median_seconds_excluding_approval"], 70)
         self.assertEqual(results[0]["independent_checks_passed"], 1)
+
+    def test_planner_and_qa_overlap(self):
+        barrier = threading.Barrier(2, timeout=5)
+
+        class AgentDouble:
+            def run(self, prompt, *, planning, qa_planning):
+                assert prompt == "Reset the round"
+                assert planning != qa_planning
+                barrier.wait()
+                return json.dumps({"role": "qa" if qa_planning else "plan"})
+
+        plan, quality, _ = parallel_plan(AgentDouble(), "Reset the round")
+        self.assertEqual(plan, {"role": "plan"})
+        self.assertEqual(quality, {"role": "qa"})
+
+    def test_scenario_rejects_regular_expression_input(self):
+        with self.assertRaisesRegex(ValueError, "fully qualified"):
+            self.tools.run_gameplay_scenario("Tests.*")
+
+    def test_scenario_checks_the_exact_case_and_extracts_state(self):
+        result = self.workspace.artifacts / "results.xml"
+        result.write_text(
+            '<test-run passed="1" failed="0" result="Passed">'
+            '<test-case fullname="Game.Round" result="Passed"><output>'
+            'Unrelated log\nWORKBENCH_STATE {"phase":"reset","score":0,"alive":true}\n'
+            'WORKBENCH_STATE invalid\n</output></test-case></test-run>'
+        )
+        status = {"ok": True, "scenario": "Game.Round"}
+        Unity._record_tests(result, status)
+        self.assertTrue(status["ok"])
+        self.assertEqual(self.tools.capture_game_state(str(result)), [
+            {"test": "Game.Round", "state": {"phase": "reset", "score": 0, "alive": True}},
+        ])
+        wrong = {"ok": True, "scenario": "Game.Other"}
+        Unity._record_tests(result, wrong)
+        self.assertFalse(wrong["ok"])
 
     def test_api_round_trip_preserves_reasoning_and_tool_result(self):
         requests = []

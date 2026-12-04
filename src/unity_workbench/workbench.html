@@ -37,6 +37,7 @@ small { color: #b7c9df; }
     </div>
     <label id="taskField">Task<textarea id="task" required placeholder="Describe one change to the game"></textarea></label>
     <label id="reviewField" class="check"><input id="review" type="checkbox" checked> Review the patch after Unity checks</label>
+    <label id="parallelField" class="check"><input id="parallel" type="checkbox"> Plan implementation and tests in parallel</label>
     <button id="start" type="submit">Start run</button>
     <div id="error" role="alert"></div>
   </form>
@@ -98,12 +99,14 @@ get("backend").addEventListener("change", () => {
   const agent = get("backend").value !== "verify_only";
   get("taskField").hidden = !agent;
   get("reviewField").hidden = !agent;
+  get("parallelField").hidden = get("backend").value !== "codex";
   get("task").required = agent;
 });
 get("form").addEventListener("submit", event => {
   event.preventDefault();
   post("/start", {project: get("project").value, backend: get("backend").value,
-    target: get("target").value, task: get("task").value, review: get("review").checked});
+    target: get("target").value, task: get("task").value, review: get("review").checked,
+    parallel_plan: get("parallel").checked});
 });
 get("accept").onclick = () => post("/approval", {approved: true});
 get("decline").onclick = () => post("/approval", {approved: false});

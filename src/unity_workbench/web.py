@@ -43,6 +43,8 @@ class LocalRun:
             args += ["--backend", backend, "--task", task, "--approval-stdin"]
             if options.get("review") is True:
                 args.append("--review")
+            if backend == "codex" and options.get("parallel_plan") is True:
+                args.append("--parallel-plan")
         with self.lock:
             if self.process is not None:
                 raise ValueError("Wait for the current run to finish.")
