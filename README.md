@@ -73,6 +73,24 @@ unity-workbench-mcp --run-dir /path/to/run-directory --unity /path/to/Unity
 
 Pass a Workbench run folder with a snapshot and artifact directory. The server provides file listing, content search, file reads, Git patch application, Editor operations and log retrieval. Use one client at a time per run folder.
 
+## Review and project references
+
+Workbench retrieves relevant excerpts from the project's `docs/`, README and AGENTS file. The plan prompt receives the excerpts, and the report lists their file paths and starting lines.
+
+Add `--review` to an agent run for a separate, read-only review of the patch and Unity results. Critical findings block success and can trigger the configured repair cycle. The reviewer also records criteria that still need manual verification, such as HUD readability.
+
+## Evaluation and CI
+
+The [Signal Dodge evaluation cases](evals/signal-dodge.json) define fixed prompts and criteria. Run each comparison from the same commit, with the same case ID, repair count, Unity version and test mode. Use `--case-id` to group results, then run:
+
+```bash
+unity-workbench-evaluate .workbench/run-*/artifacts/report.json
+```
+
+The summary reports successful builds, completed runs, repair attempts, elapsed time when recorded, review findings and estimated API cost where available. API estimates use GPT-6.2 Sol Standard token rates. Codex subscription usage and API billing are tracked separately. Model review findings are not ground-truth gameplay measurements.
+
+The GitHub workflow runs Python checks on pushes and pull requests. A manual main-branch job runs Unity on a licensed self-hosted macOS runner labelled `unity`, using the repository variable `UNITY_EDITOR`. Without a review base this makes no model calls. Supplying a base commit enables API review of the demo diff and requires the repository secret `OPENAI_API_KEY`; a critical finding fails the job. The same Unity command can run locally.
+
 ## Verification status
 
 - A live Codex run signed in with ChatGPT, planned the milestone, waited for approval, changed the score state and HUD, and added a threshold test. Unity passed all three PlayMode tests and built a macOS app (Apple silicon and Intel). The packaged app was smoke-tested in a headless launch on Apple silicon. The release includes the generated source patch.
