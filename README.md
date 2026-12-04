@@ -2,7 +2,7 @@
 
 Unity Agent Workbench is a local CLI for making scoped changes to an existing Unity project. It asks GPT‑6.2 Sol for a plan, waits for approval, edits a disposable copy, then runs the Editor and records the outcome. The handoff includes a diff and evidence from Unity.
 
-**Status:** source implementation. The OpenAI integration, Unity execution and end-to-end workflow are pending runtime verification.
+**Status:** local Unity verification passed on macOS with Unity 2022.3.62f2. A live OpenAI agent run is pending.
 
 ## Requirements
 
@@ -63,6 +63,13 @@ unity-workbench-mcp --run-dir /path/to/run-directory --unity /path/to/Unity
 ```
 
 Pass a Workbench run folder with a snapshot and artifact directory. The server provides file listing, content search, file reads, Git patch application, Editor operations and log retrieval. Use one client at a time per run folder.
+
+## Verification status
+
+- A temporary Unity project passed script compilation and one PlayMode test, then produced a macOS application that initialized the Unity engine in a headless launch.
+- A deliberately failing PlayMode assertion produced exit status 1, named the failing test in the report, and skipped the build.
+- A local MCP client connected over stdio, searched project contents and applied a patch to a workspace copy. The resulting diff contained the change and the source project was untouched.
+- The OpenAI SDK request, local tool execution and subsequent tool-result request passed against an in-process HTTP transport. Live model output, authentication, and actual API usage remain unverified.
 
 ## Scope
 
