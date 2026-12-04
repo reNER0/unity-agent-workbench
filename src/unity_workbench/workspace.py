@@ -56,6 +56,8 @@ def validate_project(path: Path) -> None:
 
 
 def create_workspace(source: Path, runs: Path) -> Workspace:
+    source = source.resolve()
+    runs = runs.resolve()
     validate_project(source)
     if runs.is_relative_to(source):
         raise ValueError("Choose a run directory outside the source Unity project.")
