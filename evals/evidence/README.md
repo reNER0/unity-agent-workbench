@@ -5,6 +5,7 @@
 | [Streak milestone](streak-five/report.json) | Live Codex plan, implementation and read-only review. All three PlayMode tests passed and Unity produced a playable build. |
 | [Streak milestone with a controlled fault](streak-five-injected/report.json) | The evaluation driver injected CS1525 after the first edit. The agent repaired the error and the next compilation, test suite and build passed. |
 | [One-hit shield through the browser service](one-hit-shield-web/report.json) | A separate exploratory Codex task. A live plan was approved via HTTP, reviewed and exported as a downloadable build. |
+| [Restart cleanup PR](restart-cleanup-pr/report.json) | Unity compile, five PlayMode tests, player build and Codex review from the pull request workflow. The CI-built player passed a headless launch on Apple Silicon. |
 | [Named round scenario](named-round-scenario/report.json) | A single PlayMode scenario reports structured score and alive snapshots for dodge, hit and restart. |
 | [Round input](round-input/report.json) | The PlayMode suite tests both lane limits, rejects restart during a live round and resets after a hit. |
 | [Offline API contract](offline-api-contract/report.json) | An in-process response fixture drove the real tool loop and Unity compile, five PlayMode tests and build. No live OpenAI requests were made. |

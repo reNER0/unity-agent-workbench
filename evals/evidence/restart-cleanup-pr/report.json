@@ -1,0 +1,56 @@
+{
+  "task": null,
+  "case_id": null,
+  "model": null,
+  "backend": "codex",
+  "configuration": null,
+  "mode": "verify_only",
+  "baseline_tree": "cf7588dee85153c8dbc7fa619820f9384e26273a",
+  "status": "passed",
+  "attempts": [
+    {
+      "checks": [
+        {
+          "ok": true,
+          "operation": "compile",
+          "log": "$RUN_DIR/artifacts/compile-d6f08664/Editor.log",
+          "exit_code": 0
+        },
+        {
+          "ok": true,
+          "operation": "playmode",
+          "log": "$RUN_DIR/artifacts/playmode-ab8509e0/Editor.log",
+          "exit_code": 0,
+          "results": "$RUN_DIR/artifacts/playmode-ab8509e0/results.xml",
+          "passed": 5,
+          "failed": 0
+        },
+        {
+          "ok": true,
+          "operation": "build",
+          "log": "$RUN_DIR/artifacts/build-33fd1a16/Editor.log",
+          "exit_code": 0,
+          "build": "$RUN_DIR/artifacts/build-33fd1a16/Game.app"
+        }
+      ]
+    }
+  ],
+  "build": "$RUN_DIR/artifacts/build-33fd1a16/Game.app",
+  "review": {
+    "summary": "No concrete defects introduced by the patch. Unity compiled successfully, all five PlayMode tests passed, and the macOS player build completed. The new test verified that a queued signal was destroyed after reset and that a fresh dodge scored.",
+    "findings": [],
+    "unverified": [
+      "No approved acceptance criteria were supplied.",
+      "End-to-end restart using R or Space in the built player remains unverified. The cleanup test calls ResetRound directly, the input test supplies booleans to HandleInput, and the build evidence establishes build completion only."
+    ],
+    "blocked": false
+  },
+  "codex_usage": {
+    "reported_turns": 1,
+    "input_tokens": 42260,
+    "cached_input_tokens": 18560,
+    "output_tokens": 334,
+    "reasoning_output_tokens": 16
+  },
+  "elapsed_seconds": 48.127
+}
