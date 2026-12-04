@@ -23,7 +23,7 @@ def main() -> None:
         parser.error("--run-dir must reference a Workbench run.")
     tools = ProjectTools(Unity(workspace, config.unity.resolve(), config.target, config.timeout))
     server = FastMCP("Unity Workbench")
-    for tool in (tools.list_files, tools.read_file, tools.apply_patch,
+    for tool in (tools.list_files, tools.search_files, tools.read_file, tools.apply_patch,
                  tools.run_unity, tools.read_log):
         server.add_tool(tool)
     server.run(transport="stdio")

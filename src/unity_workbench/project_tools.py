@@ -29,20 +29,56 @@ class ProjectTools:
             raise ValueError("Path resolves outside the project.")
         return path
 
-    def list_files(self, query: str = "") -> list[str]:
-        """List accessible text assets whose path contains the query."""
-        paths = []
+    def _text_files(self):
         root = self.workspace.project
         for scope in sorted(READ_ROOTS | READ_FILES):
-            for path in (root / scope).rglob("*") if (root / scope).is_dir() else [root / scope]:
-                name = path.relative_to(root).as_posix()
+            entry = root / scope
+            candidates = entry.rglob("*") if entry.is_dir() else [entry]
+            for path in candidates:
+                relative = path.relative_to(root)
                 if (path.is_file() and path.suffix.lower() in TEXT_EXTENSIONS
-                        and not any(part.startswith(".") for part in Path(name).parts)
-                        and query.casefold() in name.casefold()):
-                    paths.append(name)
-                    if len(paths) == 200:
-                        return paths
-        return paths
+                        and not any(part.startswith(".") for part in relative.parts)
+                        and path.resolve().is_relative_to(root)):
+                    yield relative.as_posix(), path
+
+    def list_files(self, query: str = "") -> list[str]:
+        """List accessible text assets whose path contains the query."""
+        matches = []
+        needle = query.casefold()
+        for name, _ in self._text_files():
+            if needle in name.casefold():
+                matches.append(name)
+                if len(matches) == 200:
+                    break
+        return matches
+
+    def search_files(self, query: str, path_query: str = "") -> list[dict]:
+        """Find a literal string in project text and return file names and line numbers."""
+        needle = query.strip().casefold()
+        if not needle or len(needle) > 256:
+            raise ValueError("Provide a search term of 1 to 256 characters.")
+        path_filter = path_query.casefold()
+        matches = []
+        remaining_bytes = 16_000_000
+        for name, path in self._text_files():
+            if path_filter not in name.casefold():
+                continue
+            size = path.stat().st_size
+            if size > 1_000_000:
+                continue
+            if size > remaining_bytes:
+                break
+            remaining_bytes -= size
+            with path.open(encoding="utf-8", errors="replace") as stream:
+                for number, line in enumerate(stream, start=1):
+                    column = line.casefold().find(needle)
+                    if column >= 0:
+                        start = max(0, column - 80)
+                        matches.append({"path": name, "line": number,
+                                        "text": line[start:start + 240].strip()})
+                        if len(matches) == 40:
+                            return matches
+        return matches
 
     def read_file(self, path: str, start_line: int = 1) -> dict:
         """Read a window of up to 200 lines from a project text asset."""

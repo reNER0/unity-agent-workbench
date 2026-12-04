@@ -11,7 +11,7 @@ MODEL = "gpt-6.2-sol"
 MAX_REQUESTS = 24
 MAX_TOOLS = 48
 MAX_BILLED_TOKENS = 500_000
-READ_ONLY = {"list_files", "read_file"}
+READ_ONLY = {"list_files", "search_files", "read_file"}
 
 PLAN_FORMAT = {
     "type": "json_schema",
@@ -31,6 +31,7 @@ PLAN_FORMAT = {
 
 TOOL_PARAMETERS = {
     "list_files": {"query": {"type": "string"}},
+    "search_files": {"query": {"type": "string"}, "path_query": {"type": "string"}},
     "read_file": {"path": {"type": "string"}, "start_line": {"type": "integer"}},
     "apply_patch": {"patch": {"type": "string"}},
     "run_unity": {"operation": {"type": "string", "enum": ["compile", "editmode", "playmode", "build"]}},

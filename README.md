@@ -58,7 +58,7 @@ Start the server from an MCP client using this command and the same Unity execut
 unity-workbench-mcp --run-dir /path/to/run-directory --unity /path/to/Unity
 ```
 
-Pass a Workbench run folder with a snapshot and artifact directory. The server provides file listing and reads, Git patch application, Editor operations and log retrieval. Use one client at a time per run folder.
+Pass a Workbench run folder with a snapshot and artifact directory. The server provides file listing, content search, file reads, Git patch application, Editor operations and log retrieval. Use one client at a time per run folder.
 
 ## Scope
 
