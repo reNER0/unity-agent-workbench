@@ -83,11 +83,20 @@ Start the server from an MCP client using this command and the same Unity execut
 unity-workbench-mcp --run-dir /path/to/run-directory --unity /path/to/Unity
 ```
 
-Pass a Workbench run folder with a snapshot and artifact directory. The server provides file listing, content search, file reads, Git patch application, Editor operations and log retrieval. Use one client at a time per run folder.
+Pass a Workbench run folder with a snapshot and artifact directory. The server provides file listing, content search, file reads, Git patch application, Editor operations and log retrieval. Use one client at a time per run folder. Call `run_gameplay_scenario` with an exact PlayMode test name, then pass the returned XML path to `capture_game_state` to read snapshots emitted by the test. The snapshots come from Unity execution evidence.
+
+The same check is available without a model from the CLI:
+
+```bash
+unity-workbench --project demo/SignalDodge --unity "$UNITY_EDITOR" \
+  --scenario SignalDodge.Tests.GameRoundTests.CrossingSignalsScoreHitAndReset
+```
 
 ## Review and project references
 
 Workbench retrieves relevant excerpts from the project's `docs/`, README and AGENTS file. The plan prompt receives the excerpts, and the report lists their file paths and starting lines.
+
+In Codex mode, add `--parallel-plan` to run a read-only implementation planner and a separate test planner at the same time. Both finish before approval. The confirmed plan includes test cases and manual checks, and the report records the measured overlap. The browser has the same option.
 
 Add `--review` to an agent run for a separate, read-only review of the patch and Unity results. Critical findings block success and can trigger the configured repair cycle. The reviewer also records criteria that still need manual verification, such as HUD readability.
 
@@ -110,7 +119,7 @@ python evals/run_streak_contract.py --effort medium --unity "$UNITY_EDITOR" --ru
 
 The summary reports successful builds, completed runs, repair attempts, elapsed time when recorded, review findings and estimated API cost where available. API estimates use GPT-6.2 Sol Standard token rates. Codex subscription usage and API billing are tracked separately. Model review findings are not ground-truth gameplay measurements.
 
-The GitHub workflow runs Python checks on pushes and pull requests. A manual main-branch job runs Unity on a licensed self-hosted macOS runner labelled `unity`, using the repository variable `UNITY_EDITOR`. Without a review base this makes no model calls. Supplying a base commit enables API review of the demo diff and requires the repository secret `OPENAI_API_KEY`; a critical finding fails the job. The same Unity command can run locally. A one-off licensed runner completed a [published Unity CI run](https://github.com/reNER0/unity-agent-workbench/actions/runs/47335684879) using Unity checks without API review.
+The GitHub workflow runs Python checks on pushes and pull requests. A manual main-branch job runs Unity on a licensed self-hosted macOS runner labelled `unity`, using the repository variable `UNITY_EDITOR`. Without a review base this makes no model calls. Supplying a base commit enables read-only review of the demo diff. Choose `codex` to use the runner's ChatGPT sign-in, or set `CODEX_CLI` to its executable if it is outside PATH. Choosing `api` instead requires the repository secret `OPENAI_API_KEY`. A critical finding fails the job. A licensed macOS runner completed a [Unity build and Codex review](https://github.com/reNER0/unity-agent-workbench/actions/runs/47340399970) without an API key.
 
 ## Recorded benchmark runs
 
