@@ -31,7 +31,11 @@ jobs:
       - run: python -m unittest discover -s tests -v
 
   unity:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && vars.UNITY_PR_CI == 'true' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.base.ref == 'main' && !github.event.pull_request.draft)
     runs-on: [self-hosted, macOS, unity]
     timeout-minutes: 30
     steps:
@@ -48,10 +52,10 @@ jobs:
       - name: Compile, test, build and optionally review
         env:
           UNITY_EDITOR: ${{ vars.UNITY_EDITOR }}
-          REVIEW_BASE: ${{ inputs.review_base }}
-          REVIEW_BACKEND: ${{ inputs.review_backend }}
+          REVIEW_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || inputs.review_base }}
+          REVIEW_BACKEND: ${{ github.event_name == 'pull_request' && 'codex' || inputs.review_backend }}
           CODEX_CLI: ${{ vars.CODEX_CLI }}
-          OPENAI_API_KEY: ${{ inputs.review_base != '' && inputs.review_backend == 'api' && secrets.OPENAI_API_KEY || '' }}
+          OPENAI_API_KEY: ${{ github.event_name == 'workflow_dispatch' && inputs.review_base != '' && inputs.review_backend == 'api' && secrets.OPENAI_API_KEY || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -60,10 +64,13 @@ jobs:
           if [[ -n "$REVIEW_BASE" ]]; then
             base="$(git rev-parse --verify --end-of-options "${REVIEW_BASE}^{commit}")"
             git diff --relative=demo/SignalDodge "$base" HEAD -- demo/SignalDodge/Assets > "$RUNNER_TEMP/workbench-review.diff"
-            test -s "$RUNNER_TEMP/workbench-review.diff"
-            args+=(--backend "$REVIEW_BACKEND" --review-diff "$RUNNER_TEMP/workbench-review.diff")
-            if [[ "$REVIEW_BACKEND" == codex && -n "$CODEX_CLI" ]]; then
-              args+=(--codex "$CODEX_CLI")
+            if [[ -s "$RUNNER_TEMP/workbench-review.diff" ]]; then
+              args+=(--backend "$REVIEW_BACKEND" --review-diff "$RUNNER_TEMP/workbench-review.diff")
+              if [[ "$REVIEW_BACKEND" == codex && -n "$CODEX_CLI" ]]; then
+                args+=(--codex "$CODEX_CLI")
+              fi
+            else
+              echo "No demo asset changes to review."
             fi
           fi
           unity-workbench "${args[@]}"
