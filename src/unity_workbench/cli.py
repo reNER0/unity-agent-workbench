@@ -25,7 +25,10 @@ def _positive(value: str) -> int:
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, required=True, help="Unity project directory")
-    parser.add_argument("--task", required=True, help="Describe the requested change")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--task", help="Describe the requested change")
+    mode.add_argument("--verify-only", action="store_true",
+                      help="Compile, test and build a project copy without calling OpenAI")
     parser.add_argument("--unity", type=Path, required=True, help="Unity Editor executable")
     parser.add_argument("--runs", type=Path, default=Path(".workbench"), help="Output directory")
     parser.add_argument("--target", choices=BUILD_TARGETS, default="StandaloneOSX")
@@ -39,8 +42,18 @@ def _write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _verify(unity: Unity, operations: list[str], checks: list[dict]) -> dict:
+    for operation in operations:
+        print(f"Unity: {operation}", flush=True)
+        evidence = unity.execute(operation)
+        checks.append(evidence)
+        if not evidence["ok"]:
+            return evidence
+    return checks[-1]
+
+
 def _execute(args: argparse.Namespace) -> int:
-    if not os.environ.get("OPENAI_API_KEY"):
+    if not args.verify_only and not os.environ.get("OPENAI_API_KEY"):
         raise ValueError("Set OPENAI_API_KEY before starting a run.")
     source = args.project.resolve()
     editor = args.unity.resolve()
@@ -50,7 +63,9 @@ def _execute(args: argparse.Namespace) -> int:
     (workspace.root / "baseline.txt").write_text(workspace.base_tree + "\n", encoding="utf-8")
     print(f"Run directory: {workspace.root}", flush=True)
 
-    report = {"task": args.task, "model": MODEL, "status": "incomplete", "attempts": []}
+    report = {"task": args.task, "model": None if args.verify_only else MODEL,
+              "mode": "verify_only" if args.verify_only else "agent",
+              "status": "incomplete", "attempts": []}
     unity = Unity(workspace, editor, args.target, args.timeout)
     tools = ProjectTools(unity)
     operations = ["compile"]
@@ -58,6 +73,15 @@ def _execute(args: argparse.Namespace) -> int:
     operations.append("build")
 
     try:
+        if args.verify_only:
+            checks = []
+            report["attempts"].append({"checks": checks})
+            evidence = _verify(unity, operations, checks)
+            report["status"] = "passed" if evidence["ok"] else "verification_failed"
+            if evidence["ok"]:
+                report["build"] = evidence["build"]
+            return 0 if evidence["ok"] else 1
+
         agent = Agent(tools, workspace.artifacts / "trace.jsonl")
         plan = json.loads(agent.run(args.task, planning=True))
         report["plan"] = plan
@@ -79,21 +103,17 @@ def _execute(args: argparse.Namespace) -> int:
                     ensure_ascii=False,
                 )
                 continue
-            for operation in operations:
-                print(f"Unity: {operation}", flush=True)
-                evidence = unity.execute(operation)
-                record["checks"].append(evidence)
-                if not evidence["ok"]:
-                    prompt = json.dumps(
-                        {"task": args.task, "approved_plan": plan, "failed_check": evidence,
-                         "instruction": "Inspect the current copy and fix the reported failure."},
-                        ensure_ascii=False,
-                    )
-                    break
-            else:
+            evidence = _verify(unity, operations, record["checks"])
+            if evidence["ok"]:
                 report["status"] = "passed"
                 report["build"] = evidence["build"]
                 return 0
+
+            prompt = json.dumps(
+                {"task": args.task, "approved_plan": plan, "failed_check": evidence,
+                 "instruction": "Inspect the current copy and fix the reported failure."},
+                ensure_ascii=False,
+            )
         report["status"] = "verification_failed"
         return 1
     except (OSError, ValueError, RuntimeError, OpenAIError, subprocess.SubprocessError) as error:

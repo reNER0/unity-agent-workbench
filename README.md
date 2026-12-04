@@ -32,6 +32,10 @@ unity-workbench \
 
 The plan appears in the terminal for approval. The command creates a unique run folder under `.workbench/` by default. Keep the output directory outside the source Unity project.
 
+## Verify Unity without API credits
+
+Use the same command with `--verify-only` in place of `--task`. It snapshots the project, compiles, runs the configured suite, builds and writes the usual report without needing an API key. This mode checks the project's existing behavior without asking the model to change it.
+
 ## How it works
 
 ```text
