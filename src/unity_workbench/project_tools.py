@@ -1,5 +1,7 @@
 """Shared Unity project operations for the CLI and the MCP server."""
 
+import json
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from .unity import Unity
@@ -122,6 +124,38 @@ class ProjectTools:
     def run_unity(self, operation: str) -> dict:
         """Run compile, editmode, playmode or build and return the evidence paths."""
         return self.unity.execute(operation)
+
+    def run_gameplay_scenario(self, scenario: str) -> dict:
+        """Run one fully qualified Unity PlayMode test and return its evidence paths."""
+        return self.unity.execute("playmode", scenario=scenario)
+
+    def capture_game_state(self, results: str) -> list[dict]:
+        """Read structured state snapshots emitted by tests in this run's Unity XML."""
+        candidate = Path(results).resolve()
+        if (not candidate.is_relative_to(self.workspace.artifacts)
+                or candidate.name != "results.xml" or not candidate.is_file()
+                or candidate.stat().st_size > 5_000_000):
+            raise ValueError("Expected a bounded Unity results.xml from this run.")
+        snapshots = []
+        prefix = "WORKBENCH_STATE "
+        try:
+            root = ET.parse(candidate).getroot()
+        except ET.ParseError as error:
+            raise ValueError("Unity results.xml is invalid.") from error
+        for case in root.iter("test-case"):
+            for line in (case.findtext("output") or "").splitlines():
+                line = line.strip()
+                if not line.startswith(prefix) or len(line) > 4000:
+                    continue
+                try:
+                    state = json.loads(line[len(prefix):])
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(state, dict):
+                    snapshots.append({"test": case.get("fullname"), "state": state})
+                    if len(snapshots) == 40:
+                        return snapshots
+        return snapshots
 
     def read_log(self, path: str) -> str:
         """Read the last 16 KB of a log from this run."""

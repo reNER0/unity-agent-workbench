@@ -28,7 +28,11 @@ class Unity:
         self.target = target
         self.timeout = timeout
 
-    def execute(self, operation: str) -> dict:
+    def execute(self, operation: str, *, scenario: str | None = None) -> dict:
+        if scenario is not None and (operation != "playmode" or not re.fullmatch(
+                r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){1,15}", scenario
+        ) or len(scenario) > 200):
+            raise ValueError("Provide the fully qualified name of a PlayMode test.")
         if operation not in {"compile", "editmode", "playmode", "build"}:
             raise ValueError(f"Unknown Unity operation: {operation}")
 
@@ -48,6 +52,8 @@ class Unity:
         if operation in TEST_MODES:
             args += ["-runTests", "-testPlatform", TEST_MODES[operation],
                      "-testResults", str(results)]
+            if scenario is not None:
+                args += ["-testFilter", f"^{re.escape(scenario)}$"]
         elif operation == "build":
             helper = self.workspace.project / "Assets" / ("WorkbenchBuild_" + uuid4().hex)
             (helper / "Editor").mkdir(parents=True)
@@ -59,6 +65,8 @@ class Unity:
             args += ["-quit"]
 
         status = {"ok": False, "operation": operation, "log": str(log)}
+        if scenario is not None:
+            status["scenario"] = scenario
         try:
             with (folder / "process.log").open("wb") as stream:
                 process = subprocess.run(
@@ -102,6 +110,11 @@ class Unity:
         status.update(results=str(results), passed=passed, failed=failed,
                       ok=status["ok"] and run.get("result") == "Passed"
                       and passed > 0 and failed == 0)
+        if scenario := status.get("scenario"):
+            cases = [case for case in run.iter("test-case") if case.get("fullname") == scenario]
+            if len(cases) != 1 or cases[0].get("result") != "Passed":
+                status.update(ok=False, error="The requested scenario did not pass exactly once.")
+                return
         if not status["ok"]:
             failures = [case.get("fullname") or case.get("name")
                         for case in run.iter("test-case") if case.get("result") == "Failed"]

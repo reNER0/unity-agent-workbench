@@ -24,6 +24,7 @@ def main() -> None:
     tools = ProjectTools(Unity(workspace, config.unity.resolve(), config.target, config.timeout))
     server = FastMCP("Unity Workbench")
     for tool in (tools.list_files, tools.search_files, tools.read_file, tools.apply_patch,
-                 tools.run_unity, tools.read_log):
+                 tools.run_unity, tools.run_gameplay_scenario, tools.capture_game_state,
+                 tools.read_log):
         server.add_tool(tool)
     server.run(transport="stdio")
