@@ -3,6 +3,7 @@
 import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Any
 
 from .unity import Unity
 
@@ -125,11 +126,11 @@ class ProjectTools:
         """Run compile, editmode, playmode or build and return the evidence paths."""
         return self.unity.execute(operation)
 
-    def run_gameplay_scenario(self, scenario: str) -> dict:
+    def run_gameplay_scenario(self, scenario: str) -> dict[str, Any]:
         """Run one fully qualified Unity PlayMode test and return its evidence paths."""
         return self.unity.execute("playmode", scenario=scenario)
 
-    def capture_game_state(self, results: str) -> list[dict]:
+    def capture_game_state(self, results: str) -> list[dict[str, Any]]:
         """Read structured state snapshots emitted by tests in this run's Unity XML."""
         candidate = Path(results).resolve()
         if (not candidate.is_relative_to(self.workspace.artifacts)
