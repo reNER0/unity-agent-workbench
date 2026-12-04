@@ -41,6 +41,16 @@ Use `--backend api` with `OPENAI_API_KEY` set in your environment to run the sam
 
 Approve the displayed plan in the terminal. The command creates a unique run folder under `.workbench/` by default. Keep the output directory outside the source Unity project.
 
+## Browser interface
+
+Start the local UI with:
+
+```bash
+unity-workbench-web --unity "$UNITY_EDITOR"
+```
+
+Open [the loopback interface](http://127.0.0.1:8765), choose a backend and enter the Unity project path. The browser displays the plan and captures approval before editing. It then displays progress, the report and diff, and offers the successful build as a ZIP. The server listens only on 127.0.0.1 and runs one job at a time.
+
 ## Verify Unity without API credits
 
 Use the same command with `--verify-only` in place of `--task`. It snapshots the project, compiles, runs the configured suite, builds and writes the usual report without needing an API key. This mode checks the project's existing behavior without asking the model to change it.
@@ -89,7 +99,7 @@ unity-workbench-evaluate .workbench/run-*/artifacts/report.json
 
 The summary reports successful builds, completed runs, repair attempts, elapsed time when recorded, review findings and estimated API cost where available. API estimates use GPT-6.2 Sol Standard token rates. Codex subscription usage and API billing are tracked separately. Model review findings are not ground-truth gameplay measurements.
 
-The GitHub workflow runs Python checks on pushes and pull requests. A manual main-branch job runs Unity on a licensed self-hosted macOS runner labelled `unity`, using the repository variable `UNITY_EDITOR`. Without a review base this makes no model calls. Supplying a base commit enables API review of the demo diff and requires the repository secret `OPENAI_API_KEY`; a critical finding fails the job. The same Unity command can run locally.
+The GitHub workflow runs Python checks on pushes and pull requests. A manual main-branch job runs Unity on a licensed self-hosted macOS runner labelled `unity`, using the repository variable `UNITY_EDITOR`. Without a review base this makes no model calls. Supplying a base commit enables API review of the demo diff and requires the repository secret `OPENAI_API_KEY`; a critical finding fails the job. The same Unity command can run locally. A one-off licensed runner completed a [published Unity CI run](https://github.com/reNER0/unity-agent-workbench/actions/runs/47335684879) using Unity checks without API review.
 
 ## Recorded benchmark runs
 
