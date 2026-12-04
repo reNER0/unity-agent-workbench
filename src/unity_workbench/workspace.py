@@ -42,7 +42,7 @@ class Workspace:
     def tracked(self) -> list[str]:
         return sorted(
             name for name in PROJECT_DIRS | PROJECT_CONTEXT
-            if (self.project / name).exists()
+            if (self.project / name).exists() or name in PROJECT_DIRS
         )
 
 
@@ -73,6 +73,8 @@ def create_workspace(source: Path, runs: Path) -> Workspace:
         return ignored
 
     for item in source.iterdir():
+        if item.name not in PROJECT_DIRS | PROJECT_CONTEXT:
+            continue
         if item.name in excluded(str(source), [item.name]):
             continue
         target = workspace.project / item.name

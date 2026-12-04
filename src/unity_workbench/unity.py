@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -32,7 +33,8 @@ class Unity:
         receipt = folder / "build.ok"
         args = [str(self.editor), "-batchmode", "-projectPath", str(self.workspace.project),
                 "-buildTarget", self.target, "-logFile", str(log)]
-        env = {key: value for key, value in os.environ.items() if key != "OPENAI_API_KEY"}
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith("OPENAI_")}
         helper = None
 
         if operation in {"editmode", "playmode"}:
@@ -68,7 +70,6 @@ class Unity:
             status.update(ok=False, error=str(error))
         finally:
             if helper:
-                import shutil
                 shutil.rmtree(helper)
                 helper.with_suffix(".meta").unlink(missing_ok=True)
         (folder / "status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")

@@ -71,6 +71,14 @@ def _execute(args: argparse.Namespace) -> int:
             print(f"Implementation attempt {attempt + 1}", flush=True)
             record = {"summary": agent.run(prompt), "checks": []}
             report["attempts"].append(record)
+            if not workspace.diff():
+                record["checks"].append({"ok": False, "error": "No project changes were made."})
+                prompt = json.dumps(
+                    {"task": args.task, "approved_plan": plan,
+                     "instruction": "No project changes were made. Apply the approved implementation."},
+                    ensure_ascii=False,
+                )
+                continue
             for operation in operations:
                 print(f"Unity: {operation}", flush=True)
                 evidence = unity.execute(operation)
