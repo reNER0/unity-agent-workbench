@@ -11,6 +11,7 @@ import httpx
 from openai import OpenAI
 
 from unity_workbench.agent import Agent
+from unity_workbench.evaluation import summarize
 from unity_workbench.knowledge import retrieve
 from unity_workbench.project_tools import ProjectTools
 from unity_workbench.review import assess
@@ -62,6 +63,23 @@ class WorkbenchTests(unittest.TestCase):
                             "output_tokens": 100})
         self.assertAlmostEqual(cost, .00205)
 
+
+    def test_evaluation_keeps_configurations_separate(self):
+        reports = []
+        for effort in ("low", "medium"):
+            report = self.workspace.artifacts / (effort + ".json")
+            report.write_text(json.dumps({
+                "mode": "agent", "case_id": "streak-contract", "backend": "codex",
+                "configuration": effort, "baseline_tree": "same-tree", "status": "passed",
+                "elapsed_seconds": 80, "approval_wait_seconds": 10,
+                "attempts": [{"checks": [{"ok": True, "operation": "playmode",
+                                          "independent_check": {"result": "Passed"}}]}],
+            }))
+            reports.append(report)
+        results = summarize(reports)["results"]
+        self.assertEqual([entry["configuration"] for entry in results], ["low", "medium"])
+        self.assertEqual(results[0]["median_seconds_excluding_approval"], 70)
+        self.assertEqual(results[0]["independent_checks_passed"], 1)
 
     def test_api_round_trip_preserves_reasoning_and_tool_result(self):
         requests = []

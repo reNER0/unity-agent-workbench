@@ -25,6 +25,12 @@ def summarize(paths: list[Path]) -> dict:
                          for check in attempt.get("checks", []))
                      for run in runs)
         seconds = [run["elapsed_seconds"] for run in runs if "elapsed_seconds" in run]
+        active_seconds = [max(0, run["elapsed_seconds"] - run["approval_wait_seconds"])
+                          for run in runs if "elapsed_seconds" in run and "approval_wait_seconds" in run]
+        independent = [check["independent_check"] for run in runs
+                       for attempt in run.get("attempts", []) for check in attempt.get("checks", [])
+                       if "independent_check" in check]
+        baselines = sorted({run["baseline_tree"] for run in runs if run.get("baseline_tree")})
         costs = [run["api_usage"]["estimated_cost_usd"] for run in runs if "api_usage" in run]
         reports = [attempt["review"] for run in runs for attempt in run.get("attempts", [])
                    if "review" in attempt]
@@ -36,7 +42,13 @@ def summarize(paths: list[Path]) -> dict:
             "runs": len(runs), "passed_runs": passed,
             "successful_builds": builds,
             "repair_attempts": sum(max(0, len(run.get("attempts", [])) - 1) for run in runs),
+            "baseline_trees": baselines,
             "median_elapsed_seconds": median(seconds) if seconds else None,
+            "median_seconds_excluding_approval": (
+                round(median(active_seconds), 3) if active_seconds else None
+            ),
+            "independent_checks_attempted": len(independent),
+            "independent_checks_passed": sum(check["result"] == "Passed" for check in independent),
             "estimated_total_api_cost_usd": round(sum(costs), 6) if full_cost_data else None,
             "estimated_api_cost_per_success_usd": (
                 round(sum(costs) / passed, 6) if full_cost_data and passed else None
