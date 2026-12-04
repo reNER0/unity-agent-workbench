@@ -13,6 +13,7 @@ from .agent import MODEL, Agent
 from .codex_agent import CodexAgent
 from .knowledge import retrieve
 from .project_tools import ProjectTools
+from .review import assess
 from .unity import BUILD_TARGETS, Unity
 from .workspace import create_workspace
 
@@ -39,8 +40,16 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--target", choices=BUILD_TARGETS, default="StandaloneOSX")
     parser.add_argument("--tests", choices=("editmode", "playmode", "both"), default="playmode")
     parser.add_argument("--timeout", type=_positive, default=600, help="Seconds per Unity invocation")
+    parser.add_argument("--review", action="store_true", help="Review agent changes after Unity checks")
+    parser.add_argument("--review-diff", type=Path,
+                        help="Review an existing patch after --verify-only Unity checks")
     parser.add_argument("--repairs", type=int, choices=range(3), default=1)
-    return parser.parse_args()
+    options = parser.parse_args()
+    if options.review_diff and not options.verify_only:
+        parser.error("--review-diff requires --verify-only")
+    if options.review and options.verify_only:
+        parser.error("Use --review-diff for review in verify-only mode")
+    return options
 
 
 def _write_json(path: Path, value: dict) -> None:
@@ -58,7 +67,8 @@ def _verify(unity: Unity, operations: list[str], checks: list[dict]) -> dict:
 
 
 def _execute(args: argparse.Namespace) -> int:
-    if not args.verify_only and args.backend == "api" and not os.environ.get("OPENAI_API_KEY"):
+    uses_agent = not args.verify_only or args.review_diff is not None
+    if uses_agent and args.backend == "api" and not os.environ.get("OPENAI_API_KEY"):
         raise ValueError("Set OPENAI_API_KEY before starting a run.")
     source = args.project.resolve()
     editor = args.unity.resolve()
@@ -68,8 +78,8 @@ def _execute(args: argparse.Namespace) -> int:
     (workspace.root / "baseline.txt").write_text(workspace.base_tree + "\n", encoding="utf-8")
     print(f"Run directory: {workspace.root}", flush=True)
 
-    report = {"task": args.task, "model": MODEL if not args.verify_only and args.backend == "api" else None,
-              "backend": None if args.verify_only else args.backend,
+    report = {"task": args.task, "model": MODEL if uses_agent and args.backend == "api" else None,
+              "backend": args.backend if uses_agent else None,
               "mode": "verify_only" if args.verify_only else "agent",
               "status": "incomplete", "attempts": []}
     unity = Unity(workspace, editor, args.target, args.timeout)
@@ -78,7 +88,11 @@ def _execute(args: argparse.Namespace) -> int:
     operations.extend(["editmode", "playmode"] if args.tests == "both" else [args.tests])
     operations.append("build")
 
+    agent = None
     try:
+        if uses_agent:
+            agent = (CodexAgent(workspace, args.codex) if args.backend == "codex"
+                     else Agent(tools, workspace.artifacts / "trace.jsonl"))
         if args.verify_only:
             checks = []
             report["attempts"].append({"checks": checks})
@@ -86,10 +100,13 @@ def _execute(args: argparse.Namespace) -> int:
             report["status"] = "passed" if evidence["ok"] else "verification_failed"
             if evidence["ok"]:
                 report["build"] = evidence["build"]
+            if evidence["ok"] and args.review_diff:
+                report["review"] = assess(agent, args.review_diff.read_text(encoding="utf-8"), checks)
+                if report["review"]["blocked"]:
+                    report["status"] = "review_blocked"
+                    return 1
             return 0 if evidence["ok"] else 1
 
-        agent = (CodexAgent(workspace, args.codex) if args.backend == "codex"
-                 else Agent(tools, workspace.artifacts / "trace.jsonl"))
         notes = retrieve(workspace.project, args.task)
         report["sources"] = [{"path": note["path"], "line": note["line"]} for note in notes]
         for reference in report["sources"]:
@@ -117,6 +134,12 @@ def _execute(args: argparse.Namespace) -> int:
                 continue
             evidence = _verify(unity, operations, record["checks"])
             if evidence["ok"]:
+                if args.review:
+                    record["review"] = assess(agent, workspace.diff(), record["checks"], plan)
+                    if record["review"]["blocked"]:
+                        prompt = json.dumps({**context, "approved_plan": plan,
+                                             "review": record["review"]}, ensure_ascii=False)
+                        continue
                 report["status"] = "passed"
                 report["build"] = evidence["build"]
                 return 0
@@ -126,7 +149,9 @@ def _execute(args: argparse.Namespace) -> int:
                  "instruction": "Inspect the current copy and fix the reported failure."},
                 ensure_ascii=False,
             )
-        report["status"] = "verification_failed"
+        last_attempt = report["attempts"][-1]
+        report["status"] = ("review_blocked" if last_attempt.get("review", {}).get("blocked")
+                            else "verification_failed")
         return 1
     except (OSError, ValueError, RuntimeError, OpenAIError, subprocess.SubprocessError) as error:
         report["status"] = "error"
@@ -137,6 +162,9 @@ def _execute(args: argparse.Namespace) -> int:
         report["status"] = "interrupted"
         return 130
     finally:
+        if isinstance(agent, Agent):
+            report["api_usage"] = {"billed_tokens": agent.tokens,
+                                   "estimated_cost_usd": round(agent.estimated_cost, 6)}
         try:
             diff = workspace.diff()
             (workspace.artifacts / "changes.diff").write_text(diff, encoding="utf-8")

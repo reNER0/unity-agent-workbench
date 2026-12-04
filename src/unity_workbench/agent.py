@@ -6,6 +6,7 @@ from pathlib import Path
 from openai import OpenAI
 
 from .project_tools import ProjectTools
+from .review import REVIEW_FORMAT, REVIEW_INSTRUCTIONS
 
 MODEL = "gpt-6.2-sol"
 MAX_REQUESTS = 24
@@ -46,16 +47,19 @@ class Agent:
         self.requests = 0
         self.calls = 0
         self.tokens = 0
+        self.estimated_cost = 0.0
         self.tools = {name: getattr(project_tools, name) for name in TOOL_PARAMETERS}
 
     def _record(self, **event) -> None:
         with self.trace.open("a", encoding="utf-8") as file:
             file.write(json.dumps(event, ensure_ascii=False) + "\n")
 
-    def run(self, prompt: str, *, planning: bool = False) -> str:
+    def run(self, prompt: str, *, planning: bool = False, reviewing: bool = False) -> str:
+        phase = "review" if reviewing else "plan" if planning else "edit"
+        output_format = REVIEW_FORMAT if reviewing else PLAN_FORMAT if planning else {"type": "text"}
         tools = []
         for name, tool in self.tools.items():
-            if planning and name not in READ_ONLY:
+            if phase != "edit" and name not in READ_ONLY:
                 continue
             properties = TOOL_PARAMETERS[name]
             tools.append({
@@ -73,10 +77,10 @@ class Agent:
             self.requests += 1
             response = self.client.responses.create(
                 model=MODEL,
-                instructions=self._instructions(planning),
+                instructions=REVIEW_INSTRUCTIONS if reviewing else self._instructions(planning),
                 input=history,
                 tools=tools,
-                text={"format": PLAN_FORMAT} if planning else {"format": {"type": "text"}},
+                text={"format": output_format},
                 reasoning={"effort": "medium"},
                 store=False,
                 include=["reasoning.encrypted_content"],
@@ -85,8 +89,10 @@ class Agent:
             )
             usage = response.usage.model_dump() if response.usage else {}
             self.tokens += usage.get("total_tokens", 0)
-            self._record(event="response", phase="plan" if planning else "edit",
-                         model=response.model, status=response.status, usage=usage)
+            cost = self._cost(usage)
+            self.estimated_cost += cost
+            self._record(event="response", phase=phase, model=response.model,
+                         status=response.status, usage=usage, estimated_cost_usd=round(cost, 6))
             if response.status != "completed":
                 raise RuntimeError(f"OpenAI response status: {response.status}")
 
@@ -112,6 +118,14 @@ class Agent:
                 history.append({"type": "function_call_output", "call_id": call.call_id,
                                 "output": json.dumps(result, ensure_ascii=False)})
         raise RuntimeError("Model request or token limit reached.")
+
+    @staticmethod
+    def _cost(usage: dict) -> float:
+        inputs = usage.get("input_tokens", 0)
+        cached = (usage.get("input_tokens_details") or {}).get("cached_tokens", 0)
+        input_rate, cache_rate, output_rate = (4, .20, 15) if inputs > 272_000 else (2, .10, 10)
+        return ((inputs - cached) * input_rate + cached * cache_rate
+                + usage.get("output_tokens", 0) * output_rate) / 1_000_000
 
     @staticmethod
     def _instructions(planning: bool) -> str:
