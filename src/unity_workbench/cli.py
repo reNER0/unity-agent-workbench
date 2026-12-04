@@ -10,6 +10,7 @@ from pathlib import Path
 from openai import OpenAIError
 
 from .agent import MODEL, Agent
+from .codex_agent import CodexAgent
 from .project_tools import ProjectTools
 from .unity import BUILD_TARGETS, Unity
 from .workspace import create_workspace
@@ -29,6 +30,9 @@ def _parse_args() -> argparse.Namespace:
     mode.add_argument("--task", help="Describe the requested change")
     mode.add_argument("--verify-only", action="store_true",
                       help="Compile, test and build a project copy without calling OpenAI")
+    parser.add_argument("--backend", choices=("api", "codex"), default="api",
+                        help="Agent backend for --task")
+    parser.add_argument("--codex", default="codex", help="Codex CLI executable")
     parser.add_argument("--unity", type=Path, required=True, help="Unity Editor executable")
     parser.add_argument("--runs", type=Path, default=Path(".workbench"), help="Output directory")
     parser.add_argument("--target", choices=BUILD_TARGETS, default="StandaloneOSX")
@@ -53,7 +57,7 @@ def _verify(unity: Unity, operations: list[str], checks: list[dict]) -> dict:
 
 
 def _execute(args: argparse.Namespace) -> int:
-    if not args.verify_only and not os.environ.get("OPENAI_API_KEY"):
+    if not args.verify_only and args.backend == "api" and not os.environ.get("OPENAI_API_KEY"):
         raise ValueError("Set OPENAI_API_KEY before starting a run.")
     source = args.project.resolve()
     editor = args.unity.resolve()
@@ -63,7 +67,8 @@ def _execute(args: argparse.Namespace) -> int:
     (workspace.root / "baseline.txt").write_text(workspace.base_tree + "\n", encoding="utf-8")
     print(f"Run directory: {workspace.root}", flush=True)
 
-    report = {"task": args.task, "model": None if args.verify_only else MODEL,
+    report = {"task": args.task, "model": MODEL if not args.verify_only and args.backend == "api" else None,
+              "backend": None if args.verify_only else args.backend,
               "mode": "verify_only" if args.verify_only else "agent",
               "status": "incomplete", "attempts": []}
     unity = Unity(workspace, editor, args.target, args.timeout)
@@ -82,7 +87,8 @@ def _execute(args: argparse.Namespace) -> int:
                 report["build"] = evidence["build"]
             return 0 if evidence["ok"] else 1
 
-        agent = Agent(tools, workspace.artifacts / "trace.jsonl")
+        agent = (CodexAgent(workspace, args.codex) if args.backend == "codex"
+                 else Agent(tools, workspace.artifacts / "trace.jsonl"))
         plan = json.loads(agent.run(args.task, planning=True))
         report["plan"] = plan
         print(json.dumps(plan, ensure_ascii=False, indent=2))
