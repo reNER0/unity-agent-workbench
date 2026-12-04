@@ -7,9 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       review_base:
-        description: Optional base commit for an API review of the Unity demo diff
+        description: Optional base commit for review of the Unity demo diff
         type: string
         required: false
+      review_backend:
+        description: Backend for the optional code review
+        type: choice
+        options: [codex, api]
+        default: codex
 
 permissions:
   contents: read
@@ -44,7 +49,9 @@ jobs:
         env:
           UNITY_EDITOR: ${{ vars.UNITY_EDITOR }}
           REVIEW_BASE: ${{ inputs.review_base }}
-          OPENAI_API_KEY: ${{ inputs.review_base != '' && secrets.OPENAI_API_KEY || '' }}
+          REVIEW_BACKEND: ${{ inputs.review_backend }}
+          CODEX_CLI: ${{ vars.CODEX_CLI }}
+          OPENAI_API_KEY: ${{ inputs.review_base != '' && inputs.review_backend == 'api' && secrets.OPENAI_API_KEY || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -54,7 +61,10 @@ jobs:
             base="$(git rev-parse --verify --end-of-options "${REVIEW_BASE}^{commit}")"
             git diff --relative=demo/SignalDodge "$base" HEAD -- demo/SignalDodge/Assets > "$RUNNER_TEMP/workbench-review.diff"
             test -s "$RUNNER_TEMP/workbench-review.diff"
-            args+=(--review-diff "$RUNNER_TEMP/workbench-review.diff")
+            args+=(--backend "$REVIEW_BACKEND" --review-diff "$RUNNER_TEMP/workbench-review.diff")
+            if [[ "$REVIEW_BACKEND" == codex && -n "$CODEX_CLI" ]]; then
+              args+=(--codex "$CODEX_CLI")
+            fi
           fi
           unity-workbench "${args[@]}"
       - name: Prepare portable evidence
