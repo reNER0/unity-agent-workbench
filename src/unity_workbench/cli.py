@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -41,12 +42,16 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--target", choices=BUILD_TARGETS, default="StandaloneOSX")
     parser.add_argument("--tests", choices=("editmode", "playmode", "both"), default="playmode")
     parser.add_argument("--timeout", type=_positive, default=600, help="Seconds per Unity invocation")
+    parser.add_argument("--api-budget-usd", type=float, default=2,
+                        help="Stop further API calls after estimated spending reaches this amount")
     parser.add_argument("--case-id", help="Label the resulting report with a benchmark case ID")
     parser.add_argument("--review", action="store_true", help="Review agent changes after Unity checks")
     parser.add_argument("--review-diff", type=Path,
                         help="Review an existing patch after --verify-only Unity checks")
     parser.add_argument("--repairs", type=int, choices=range(3), default=1)
     options = parser.parse_args()
+    if not math.isfinite(options.api_budget_usd) or options.api_budget_usd <= 0:
+        parser.error("--api-budget-usd must be finite and positive")
     if options.review_diff and not options.verify_only:
         parser.error("--review-diff requires --verify-only")
     if options.review and options.verify_only:
@@ -95,7 +100,7 @@ def _execute(args: argparse.Namespace) -> int:
     try:
         if uses_agent:
             agent = (CodexAgent(workspace, args.codex) if args.backend == "codex"
-                     else Agent(tools, workspace.artifacts / "trace.jsonl"))
+                     else Agent(tools, workspace.artifacts / "trace.jsonl", args.api_budget_usd))
         if args.verify_only:
             checks = []
             report["attempts"].append({"checks": checks})
@@ -167,7 +172,8 @@ def _execute(args: argparse.Namespace) -> int:
     finally:
         if isinstance(agent, Agent):
             report["api_usage"] = {"billed_tokens": agent.tokens,
-                                   "estimated_cost_usd": round(agent.estimated_cost, 6)}
+                                   "estimated_cost_usd": round(agent.estimated_cost, 6),
+                                   "estimated_budget_usd": agent.budget_usd}
         try:
             diff = workspace.diff()
             (workspace.artifacts / "changes.diff").write_text(diff, encoding="utf-8")

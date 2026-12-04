@@ -41,13 +41,14 @@ TOOL_PARAMETERS = {
 
 
 class Agent:
-    def __init__(self, project_tools: ProjectTools, trace: Path):
+    def __init__(self, project_tools: ProjectTools, trace: Path, budget_usd: float = 2):
         self.client = OpenAI(timeout=90, max_retries=1)
         self.trace = trace
         self.requests = 0
         self.calls = 0
         self.tokens = 0
         self.estimated_cost = 0.0
+        self.budget_usd = budget_usd
         self.tools = {name: getattr(project_tools, name) for name in TOOL_PARAMETERS}
 
     def _record(self, **event) -> None:
@@ -74,6 +75,8 @@ class Agent:
         history = [{"role": "user", "content": prompt}]
         allowed = {tool["name"] for tool in tools}
         while self.requests < MAX_REQUESTS and self.tokens < MAX_BILLED_TOKENS:
+            if self.estimated_cost >= self.budget_usd:
+                raise RuntimeError("Estimated API budget reached.")
             self.requests += 1
             response = self.client.responses.create(
                 model=MODEL,

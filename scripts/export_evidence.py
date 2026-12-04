@@ -17,7 +17,7 @@ def main() -> None:
     output.mkdir(parents=True, exist_ok=True)
 
     def portable(text: str) -> str:
-        return text.replace(str(run), "<run>").replace(str(Path.home()), "<home>")
+        return text.replace(str(run), "$RUN_DIR").replace(str(Path.home()), "$HOME")
 
     report = json.loads(portable((artifacts / "report.json").read_text(encoding="utf-8")))
     if args.case_id and not report.get("case_id"):
