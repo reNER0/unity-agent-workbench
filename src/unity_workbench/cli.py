@@ -35,6 +35,7 @@ def _parse_args() -> argparse.Namespace:
     mode.add_argument("--task", help="Describe the requested change")
     mode.add_argument("--verify-only", action="store_true",
                       help="Compile, test and build a project copy without calling OpenAI")
+    mode.add_argument("--scenario", help="Run one fully qualified Unity PlayMode test without a model")
     parser.add_argument("--backend", choices=("api", "codex"), default="api",
                         help="Agent backend for --task")
     parser.add_argument("--codex", default="codex", help="Codex CLI executable")
@@ -60,11 +61,11 @@ def _parse_args() -> argparse.Namespace:
         parser.error("--api-budget-usd must be finite and positive")
     if options.codex_effort and options.backend != "codex":
         parser.error("--codex-effort requires --backend codex")
-    if options.parallel_plan and (options.backend != "codex" or options.verify_only):
+    if options.parallel_plan and (options.backend != "codex" or not options.task):
         parser.error("--parallel-plan requires a Codex task run")
     if options.review_diff and not options.verify_only:
         parser.error("--review-diff requires --verify-only")
-    if options.review and options.verify_only:
+    if options.review and not options.task:
         parser.error("Use --review-diff for review in verify-only mode")
     return options
 
@@ -85,7 +86,7 @@ def _verify(unity: Unity, operations: list[str], checks: list[dict]) -> dict:
 
 def _execute(args: argparse.Namespace) -> int:
     started = time.monotonic()
-    uses_agent = not args.verify_only or args.review_diff is not None
+    uses_agent = args.task is not None or args.review_diff is not None
     if uses_agent and args.backend == "api" and not os.environ.get("OPENAI_API_KEY"):
         raise ValueError("Set OPENAI_API_KEY before starting a run.")
     source = args.project.resolve()
@@ -99,7 +100,7 @@ def _execute(args: argparse.Namespace) -> int:
     report = {"task": args.task, "case_id": args.case_id, "model": MODEL if uses_agent and args.backend == "api" else None,
               "backend": args.backend if uses_agent else None,
               "configuration": args.codex_effort if uses_agent and args.backend == "codex" else None,
-              "mode": "verify_only" if args.verify_only else "agent",
+              "mode": "scenario" if args.scenario else "verify_only" if args.verify_only else "agent",
               "baseline_tree": workspace.base_tree, "status": "incomplete", "attempts": []}
     unity = Unity(workspace, editor, args.target, args.timeout)
     tools = ProjectTools(unity)
@@ -109,6 +110,14 @@ def _execute(args: argparse.Namespace) -> int:
 
     agent = None
     try:
+        if args.scenario:
+            evidence = tools.run_gameplay_scenario(args.scenario)
+            report["attempts"].append({"checks": [evidence]})
+            if evidence.get("results"):
+                report["game_state"] = tools.capture_game_state(evidence["results"])
+            report["status"] = "passed" if evidence["ok"] else "verification_failed"
+            return 0 if evidence["ok"] else 1
+
         if uses_agent:
             agent = (CodexAgent(workspace, args.codex, args.codex_effort) if args.backend == "codex"
                      else Agent(tools, workspace.artifacts / "trace.jsonl", args.api_budget_usd))
