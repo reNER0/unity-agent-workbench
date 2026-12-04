@@ -99,6 +99,15 @@ The [Signal Dodge evaluation cases](evals/signal-dodge.json) define fixed prompt
 unity-workbench-evaluate .workbench/run-*/artifacts/report.json
 ```
 
+To compare Codex settings on the same task and game baseline, run the streak benchmark with `--effort low` and `--effort medium`. The held-out Unity test is added to the run copy after the agent edits, then removed from the exported diff.
+
+```bash
+python evals/run_streak_contract.py --effort low --unity "$UNITY_EDITOR" --runs .workbench/benchmark
+python evals/run_streak_contract.py --effort medium --unity "$UNITY_EDITOR" --runs .workbench/benchmark
+```
+
+[Measured runs](evals/evidence/README.md#codex-reasoning-comparison) include Unity results, time excluding approval and token usage for both settings.
+
 The summary reports successful builds, completed runs, repair attempts, elapsed time when recorded, review findings and estimated API cost where available. API estimates use GPT-6.2 Sol Standard token rates. Codex subscription usage and API billing are tracked separately. Model review findings are not ground-truth gameplay measurements.
 
 The GitHub workflow runs Python checks on pushes and pull requests. A manual main-branch job runs Unity on a licensed self-hosted macOS runner labelled `unity`, using the repository variable `UNITY_EDITOR`. Without a review base this makes no model calls. Supplying a base commit enables API review of the demo diff and requires the repository secret `OPENAI_API_KEY`; a critical finding fails the job. The same Unity command can run locally. A one-off licensed runner completed a [published Unity CI run](https://github.com/reNER0/unity-agent-workbench/actions/runs/47335684879) using Unity checks without API review.
