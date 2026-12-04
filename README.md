@@ -136,7 +136,7 @@ The [published evidence](evals/evidence) contains two real Codex runs, starting 
 - A temporary Unity project passed script compilation and one PlayMode test, then produced a macOS application that initialized the Unity engine in a headless launch.
 - A deliberately failing PlayMode assertion produced exit status 1, named the failing test in the report, and skipped the build.
 - A local MCP client connected over stdio, searched project contents and applied a patch to a workspace copy. The resulting diff contained the change and the source project was untouched.
-- The OpenAI SDK request, local tool execution and subsequent tool-result request passed against an in-process HTTP transport. Live model output, authentication, and actual API usage remain unverified.
+- The full API adapter flow was exercised with an in-process HTTP transport. It read project files, returned a plan, accepted approval, applied the release patch, ran real Unity checks and generated a review request for the completed build. [The report](evals/evidence/offline-api-contract/report.json) records five PlayMode tests and zero live API calls. Live model behavior and billing are outside this check.
 
 ## Scope
 
