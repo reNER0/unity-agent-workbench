@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unity Agent Workbench</title>
+<style>
+:root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #101724; color: #e7eef8; }
+body { margin: 0 auto; max-width: 62rem; padding: 2rem 1rem 4rem; }
+h1 { margin: 0 0 1.4rem; font-size: clamp(1.7rem, 5vw, 2.4rem); }
+section { margin-bottom: 1.1rem; padding: 1.2rem; background: #192437; border: 1px solid #2e405b; border-radius: .65rem; }
+form, label { display: grid; gap: .45rem; }
+form { gap: 1rem; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .8rem; }
+input, textarea, select, button { box-sizing: border-box; font: inherit; border: 1px solid #53708f; border-radius: .35rem; padding: .6rem; color: inherit; background: #101724; }
+textarea { min-height: 5rem; resize: vertical; }
+.check { display: flex; align-items: center; gap: .6rem; }
+button, .download { width: fit-content; padding: .65rem .9rem; font-weight: 650; color: #10251f; background: #6de0c1; border: 0; border-radius: .35rem; cursor: pointer; }
+.secondary { background: #32465f; color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28rem; overflow: auto; padding: .85rem; background: #101724; border-radius: .35rem; font: .88rem/1.5 ui-monospace, monospace; }
+summary { cursor: pointer; }
+small { color: #b7c9df; }
+#status { font-weight: 700; }
+#error { color: #ffb7ad; min-height: 1.2rem; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Unity Agent Workbench</h1>
+<section>
+  <form id="form">
+    <label>Unity project path<input id="project" required autocomplete="off" placeholder="/path/to/UnityProject"></label>
+    <div class="row">
+      <label>Mode<select id="backend"><option value="codex">Codex with ChatGPT</option><option value="api">OpenAI API</option><option value="verify_only">Unity checks only</option></select></label>
+      <label>Build target<select id="target"><option>StandaloneOSX</option><option>StandaloneWindows64</option><option>StandaloneLinux64</option><option>WebGL</option></select></label>
+    </div>
+    <label id="taskField">Task<textarea id="task" required placeholder="Describe one change to the game"></textarea></label>
+    <label id="reviewField" class="check"><input id="review" type="checkbox" checked> Review the patch after Unity checks</label>
+    <button id="start" type="submit">Start run</button>
+    <div id="error" role="alert"></div>
+  </form>
+</section>
+<section>
+  <div id="status" role="status">Idle</div>
+  <pre id="logs">Run output will appear here.</pre>
+  <div id="approval" hidden>
+    <p>Review the plan above before allowing changes.</p>
+    <button id="accept">Approve plan</button>
+    <button id="decline" class="secondary">Decline</button>
+  </div>
+</section>
+<section id="results" hidden>
+  <h2>Run result</h2>
+  <p><a id="download" class="download" href="/build.zip" hidden>Download Unity build</a></p>
+  <details open><summary>Report</summary><pre id="report"></pre></details>
+  <details><summary>Patch</summary><pre id="diff"></pre></details>
+</section>
+<script>
+const token = "__WORKBENCH_TOKEN__";
+const get = id => document.getElementById(id);
+const labels = { idle: "Idle", running: "Running", approval: "Plan needs approval",
+  finished: "Completed", declined: "Declined", failed: "Failed" };
+async function post(path, body) {
+  get("error").textContent = "";
+  try {
+    const response = await fetch(path, { method: "POST",
+      headers: {"Content-Type": "application/json", "X-Workbench-Token": token},
+      body: JSON.stringify(body) });
+    if (!response.ok) throw new Error((await response.json()).error || "Request failed.");
+    await refresh();
+  } catch (error) {
+    get("error").textContent = error.message;
+  }
+}
+async function refresh() {
+  try {
+    const response = await fetch("/state", {cache: "no-store"});
+    const state = await response.json();
+    if (!response.ok) throw new Error(state.error || "Could not read run state.");
+    get("status").textContent = labels[state.state];
+    const output = state.logs.filter(line => line !== "WORKBENCH_APPROVAL_REQUIRED").join("\n");
+    if (output && output !== get("logs").textContent) {
+      get("logs").textContent = output;
+      get("logs").scrollTop = get("logs").scrollHeight;
+    }
+    get("approval").hidden = state.state !== "approval";
+    get("start").disabled = ["running", "approval"].includes(state.state);
+    get("results").hidden = !state.report;
+    get("download").hidden = !state.report || !state.report.build;
+    get("report").textContent = state.report ? JSON.stringify(state.report, null, 2) : "";
+    get("diff").textContent = state.diff || "No patch recorded.";
+  } catch (error) {
+    get("error").textContent = error.message;
+  }
+}
+get("backend").addEventListener("change", () => {
+  const agent = get("backend").value !== "verify_only";
+  get("taskField").hidden = !agent;
+  get("reviewField").hidden = !agent;
+  get("task").required = agent;
+});
+get("form").addEventListener("submit", event => {
+  event.preventDefault();
+  post("/start", {project: get("project").value, backend: get("backend").value,
+    target: get("target").value, task: get("task").value, review: get("review").checked});
+});
+get("accept").onclick = () => post("/approval", {approved: true});
+get("decline").onclick = () => post("/approval", {approved: false});
+refresh();
+setInterval(refresh, 1200);
+</script>
+</body>
+</html>

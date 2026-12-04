@@ -44,6 +44,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--timeout", type=_positive, default=600, help="Seconds per Unity invocation")
     parser.add_argument("--api-budget-usd", type=float, default=2,
                         help="Stop further API calls after estimated spending reaches this amount")
+    parser.add_argument("--approval-stdin", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--case-id", help="Label the resulting report with a benchmark case ID")
     parser.add_argument("--review", action="store_true", help="Review agent changes after Unity checks")
     parser.add_argument("--review-diff", type=Path,
@@ -123,7 +124,13 @@ def _execute(args: argparse.Namespace) -> int:
         plan = json.loads(agent.run(json.dumps(context, ensure_ascii=False), planning=True))
         report["plan"] = plan
         print(json.dumps(plan, ensure_ascii=False, indent=2))
-        if not sys.stdin.isatty() or input("Apply this plan to the workspace? [y/N] ").strip().lower() != "y":
+        if args.approval_stdin:
+            print("WORKBENCH_APPROVAL_REQUIRED", flush=True)
+            approved = sys.stdin.readline().strip().lower() == "y"
+        else:
+            approved = (sys.stdin.isatty()
+                        and input("Apply this plan to the workspace? [y/N] ").strip().lower() == "y")
+        if not approved:
             report["status"] = "declined"
             return 2
 
@@ -190,3 +197,7 @@ def main() -> int:
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(str(error), file=sys.stderr)
         return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
