@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from openai import OpenAIError
@@ -40,6 +41,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--target", choices=BUILD_TARGETS, default="StandaloneOSX")
     parser.add_argument("--tests", choices=("editmode", "playmode", "both"), default="playmode")
     parser.add_argument("--timeout", type=_positive, default=600, help="Seconds per Unity invocation")
+    parser.add_argument("--case-id", help="Label the resulting report with a benchmark case ID")
     parser.add_argument("--review", action="store_true", help="Review agent changes after Unity checks")
     parser.add_argument("--review-diff", type=Path,
                         help="Review an existing patch after --verify-only Unity checks")
@@ -67,6 +69,7 @@ def _verify(unity: Unity, operations: list[str], checks: list[dict]) -> dict:
 
 
 def _execute(args: argparse.Namespace) -> int:
+    started = time.monotonic()
     uses_agent = not args.verify_only or args.review_diff is not None
     if uses_agent and args.backend == "api" and not os.environ.get("OPENAI_API_KEY"):
         raise ValueError("Set OPENAI_API_KEY before starting a run.")
@@ -78,7 +81,7 @@ def _execute(args: argparse.Namespace) -> int:
     (workspace.root / "baseline.txt").write_text(workspace.base_tree + "\n", encoding="utf-8")
     print(f"Run directory: {workspace.root}", flush=True)
 
-    report = {"task": args.task, "model": MODEL if uses_agent and args.backend == "api" else None,
+    report = {"task": args.task, "case_id": args.case_id, "model": MODEL if uses_agent and args.backend == "api" else None,
               "backend": args.backend if uses_agent else None,
               "mode": "verify_only" if args.verify_only else "agent",
               "status": "incomplete", "attempts": []}
@@ -170,6 +173,7 @@ def _execute(args: argparse.Namespace) -> int:
             (workspace.artifacts / "changes.diff").write_text(diff, encoding="utf-8")
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             report["diff_error"] = str(error)
+        report["elapsed_seconds"] = round(time.monotonic() - started, 3)
         _write_json(workspace.artifacts / "report.json", report)
         print(f"Report: {workspace.artifacts / 'report.json'}", flush=True)
 

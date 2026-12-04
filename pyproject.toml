@@ -12,6 +12,7 @@ dependencies = ["openai>=2,<3", "mcp>=1.12,<2"]
 [project.scripts]
 unity-workbench = "unity_workbench.cli:main"
 unity-workbench-mcp = "unity_workbench.mcp_server:main"
+unity-workbench-evaluate = "unity_workbench.evaluation:main"
 
 [tool.setuptools.package-data]
 unity_workbench = ["*.cs"]

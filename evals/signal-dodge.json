@@ -1,0 +1,25 @@
+{
+  "project": "demo/SignalDodge",
+  "cases": [
+    {
+      "id": "streak-five",
+      "task": "Show STREAK x5 after five successful dodges. Put the threshold in PilotState. Add a PlayMode test showing the milestone is inactive after four dodges and active after five. Keep score and collision behavior unchanged.",
+      "criteria": ["Threshold is false at four and true at five", "HUD shows the milestone and restart clears it", "Existing scoring and collision tests pass"]
+    },
+    {
+      "id": "one-hit-shield",
+      "task": "Give the pilot one optional shield charge. When explicitly enabled it absorbs the next hit only. Keep the existing default behavior unchanged and add PlayMode tests for two successive hits.",
+      "criteria": ["A shielded first hit is absorbed", "The second hit ends the round", "Unshielded collision and scoring remain unchanged"]
+    },
+    {
+      "id": "reset-state",
+      "task": "Make Restart call a pure reset method on PilotState. Preserve game controls and signal cleanup. Add a PlayMode test that scores, takes a hit, resets, and can score again.",
+      "criteria": ["Reset clears score and restores life", "The gameplay restart uses the method and removes old signals", "Existing scoring and collision tests pass"]
+    },
+    {
+      "id": "bonus-config",
+      "task": "Add an optional one-time scoring bonus on the fifth dodge. Keep the default score unchanged and add PlayMode tests for the enabled bonus and the default mode.",
+      "criteria": ["Disabled bonus leaves every dodge worth one point", "Enabled bonus triggers once on the fifth dodge", "Restart resets eligibility and dead pilots still cannot score"]
+    }
+  ]
+}
