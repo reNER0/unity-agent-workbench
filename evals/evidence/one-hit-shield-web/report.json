@@ -1,0 +1,86 @@
+{
+  "task": "Add an optional one-hit shield to PilotState. Keep default no-shield behavior unchanged, expose an explicit grant method and add PlayMode tests showing the first hit is absorbed and the second ends the round.",
+  "case_id": "one-hit-shield-web",
+  "model": null,
+  "backend": "codex",
+  "mode": "agent",
+  "status": "passed",
+  "attempts": [
+    {
+      "summary": "Implemented an opt-in one-hit shield in `PilotState`. `GrantShield()` gives a living pilot one charge. Repeated grants don’t stack, and grants to a dead pilot have no effect. The first shielded hit consumes the charge without changing the score. The next hit ends the round and freezes scoring. Fresh and reset rounds start unshielded.\n\nAdded two PlayMode tests covering shield consumption, scoring between hits, repeated grants, grants after death, and same-lane collision behavior through a round reset. The existing scoring, direct-hit, and reset tests were preserved.\n\n`git diff --check` passed. Unity was not started, and PlayMode results are pending in Workbench.",
+      "checks": [
+        {
+          "ok": true,
+          "operation": "compile",
+          "log": "$RUN_DIR/artifacts/compile-fc961596/Editor.log",
+          "exit_code": 0
+        },
+        {
+          "ok": true,
+          "operation": "playmode",
+          "log": "$RUN_DIR/artifacts/playmode-4e407c45/Editor.log",
+          "exit_code": 0,
+          "results": "$RUN_DIR/artifacts/playmode-4e407c45/results.xml",
+          "passed": 5,
+          "failed": 0
+        },
+        {
+          "ok": true,
+          "operation": "build",
+          "log": "$RUN_DIR/artifacts/build-ffe90a5e/Editor.log",
+          "exit_code": 0,
+          "build": "$RUN_DIR/artifacts/build-ffe90a5e/Game.app"
+        }
+      ],
+      "review": {
+        "summary": "No concrete defects introduced by the patch. The PlayMode results confirm all five cases passed, including both new shield cases and the existing scoring, direct-hit, and reset coverage. The supplied compile and build checks reported success.",
+        "findings": [],
+        "unverified": [
+          "Assets/Tests/PlayMode/GameRoundTests.cs does not directly exercise a fatal same-lane crossing as the first crossing of a fresh, unshielded round. The existing fresh-round case scores on a different-lane crossing first.",
+          "Assets/Tests/PlayMode/GameRoundTests.cs verifies that a reset round starts alive at zero points and its first same-lane crossing is fatal after the prior shield was consumed. Resetting while a shield charge is still unused is untested.",
+          "Assets/Tests/PlayMode/PilotStateTests.cs verifies that Dodge() leaves the score frozen after a fatal Hit(). Assets/Tests/PlayMode/GameRoundTests.cs verifies that the fatal crossing preserves the score, but does not call Dodge() afterward in the same round."
+        ],
+        "blocked": false
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "docs/architecture.md",
+      "line": 6
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 6
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 9
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 3
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 3
+    }
+  ],
+  "plan": {
+    "summary": "Plan only. Add an opt-in, one-hit shield to PilotState. SignalDodgeGame already routes same-lane crossings through Hit() and creates a fresh PilotState on reset, so the shield can work through the existing collision flow. No files were changed and Unity checks were left to Workbench.",
+    "steps": [
+      "Add a private shield flag to PilotState and a public GrantShield() method. A new pilot starts unshielded. Repeated grants leave one charge, and grants to a dead pilot have no effect.",
+      "Update Hit() so a shielded pilot consumes the charge and stays alive. An unshielded hit ends the round. Both hits leave the score as it was.",
+      "Add a focused PilotState PlayMode test for shield consumption and scoring, and a GameRoundTests PlayMode case that grants the shield and advances two same-lane signals in separate calls. Preserve the existing scoring, direct-hit, and reset tests."
+    ],
+    "acceptance": [
+      "A fresh or reset round starts alive at zero points, and its first same-lane crossing ends the round unless GrantShield() was called.",
+      "After GrantShield(), the first same-lane crossing leaves the pilot alive and awards zero points. A different-lane crossing immediately afterward awards one point.",
+      "The next same-lane crossing ends the round. The score holds its pre-hit value, and a subsequent Dodge() leaves it frozen.",
+      "Two grants before a hit still absorb exactly one hit. GrantShield() after a fatal hit leaves the pilot dead.",
+      "Workbench reports that the new PlayMode cases and the existing scoring, direct-hit, and reset cases pass."
+    ]
+  },
+  "build": "$RUN_DIR/artifacts/build-ffe90a5e/Game.app",
+  "elapsed_seconds": 115.26
+}

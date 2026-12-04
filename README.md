@@ -49,7 +49,9 @@ Start the local UI with:
 unity-workbench-web --unity "$UNITY_EDITOR"
 ```
 
-Open [the loopback interface](http://127.0.0.1:8765), choose a backend and enter the Unity project path. The browser displays the plan and captures approval before editing. It then displays progress, the report and diff, and offers the successful build as a ZIP. The server listens only on 127.0.0.1 and runs one job at a time.
+Open [the loopback interface](http://127.0.0.1:8765), choose a backend and enter the Unity project path. The browser displays the plan and captures approval before editing. It then displays progress, the report and diff, and offers the successful build as a ZIP. The server listens only on 127.0.0.1 and runs one job at a time. A live Codex browser-service run approved a shield task and produced a [report and downloadable-build verification](evals/evidence/one-hit-shield-web/report.json).
+
+![Workbench browser interface](docs/media/workbench-browser.png)
 
 ## Verify Unity without API credits
 
