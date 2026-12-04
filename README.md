@@ -91,6 +91,14 @@ The summary reports successful builds, completed runs, repair attempts, elapsed 
 
 The GitHub workflow runs Python checks on pushes and pull requests. A manual main-branch job runs Unity on a licensed self-hosted macOS runner labelled `unity`, using the repository variable `UNITY_EDITOR`. Without a review base this makes no model calls. Supplying a base commit enables API review of the demo diff and requires the repository secret `OPENAI_API_KEY`; a critical finding fails the job. The same Unity command can run locally.
 
+## Recorded benchmark runs
+
+The [published evidence](evals/evidence) contains two real Codex runs, starting from the same pre-integration-test version of the demo, plus a separate test of the latest baseline. In the controlled recovery run a temporary fixture deliberately introduced a compiler error after the first edit. Unity returned CS1525. Codex removed the fault in the second attempt; compilation, three PlayMode tests, build and read-only review passed. The [31-second replay](https://github.com/reNER0/unity-agent-workbench/releases/download/v0.1.0/Signal-Dodge-workbench-replay.mp4) uses the real run result and two scripted HUD captures. It is not a continuous screen recording.
+
+![Signal Dodge shows STREAK x5 at score five](docs/media/signal-dodge-streak.png)
+
+`--api-budget-usd` stops additional API requests after the available usage reaches the estimate, with a default of $2. A request already in flight can exceed that threshold. Direct API runs, cost comparisons across models and independent scoring of all game criteria are pending.
+
 ## Verification status
 
 - A live Codex run signed in with ChatGPT, planned the milestone, waited for approval, changed the score state and HUD, and added a threshold test. Unity passed all three PlayMode tests and built a macOS app (Apple silicon and Intel). The packaged app was smoke-tested in a headless launch on Apple silicon. The release includes the generated source patch.

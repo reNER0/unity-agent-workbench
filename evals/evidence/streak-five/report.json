@@ -1,0 +1,84 @@
+{
+  "task": "Add a visible STREAK x5 milestone to the HUD after the player dodges five signals. Keep scoring and collision behavior unchanged. Make the milestone calculable through PilotState and add a PlayMode test showing it is inactive after four dodges and active after five.",
+  "model": null,
+  "backend": "codex",
+  "mode": "agent",
+  "status": "passed",
+  "attempts": [
+    {
+      "summary": "Implemented **STREAK x5** below the HUD score. It appears on the fifth successful dodge, stays visible through round end once earned, and clears on restart. The milestone uses `PilotState.HasStreakMilestone`, which reads the existing score. Scoring and collision behavior are unchanged.\n\nAdded a PlayMode test that asserts the milestone is inactive after four dodges and active after five. The existing scoring and direct-hit tests were preserved.\n\n`git diff --check` passed. Unity was not started. PlayMode results and Game view legibility remain for Workbench verification.",
+      "checks": [
+        {
+          "ok": true,
+          "operation": "compile",
+          "log": "$RUN_DIR/artifacts/compile-3057c4a7/Editor.log",
+          "exit_code": 0
+        },
+        {
+          "ok": true,
+          "operation": "playmode",
+          "log": "$RUN_DIR/artifacts/playmode-1785f083/Editor.log",
+          "exit_code": 0,
+          "results": "$RUN_DIR/artifacts/playmode-1785f083/results.xml",
+          "passed": 3,
+          "failed": 0
+        },
+        {
+          "ok": true,
+          "operation": "build",
+          "log": "$RUN_DIR/artifacts/build-3823cc19/Editor.log",
+          "exit_code": 0,
+          "build": "$RUN_DIR/artifacts/build-3823cc19/Game.app"
+        }
+      ],
+      "review": {
+        "summary": "No concrete defects found in the supplied patch. The recorded compile and build succeeded, and the PlayMode XML confirms that the new milestone test and both existing PilotState tests passed.",
+        "findings": [],
+        "unverified": [
+          "Assets/Scripts/SignalDodgeGame.cs — In the Main scene Game view, STREAK x5 is absent at score 4, appears immediately at score 5, and is legible without overlapping the score or controls. The milestone test verifies the PilotState property at scores 4 and 5.",
+          "Assets/Scripts/SignalDodgeGame.cs — The label remains visible above score 5 and on the round-end screen if earned. Both R and Space restart the round at score zero and hide the label.",
+          "Assets/Scripts/SignalDodgeGame.cs — In live gameplay, a signal crossing the pilot line in another lane awards exactly one point, and a same-lane hit ends the round and freezes the score. The recorded tests call PilotState methods directly and do not exercise lane crossing or hit detection."
+        ],
+        "blocked": false
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "docs/gameplay.md",
+      "line": 6
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 3
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 6
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 9
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 3
+    }
+  ],
+  "plan": {
+    "summary": "PilotState already counts each successful dodge as one point and freezes the score after a hit. Use that count to unlock the STREAK x5 HUD milestone for the rest of the round. No files were changed, and Unity was not started.",
+    "steps": [
+      "Add a read-only HasStreakMilestone property to Assets/Scripts/PilotState.cs that returns true when Score is at least five. Leave Dodge() and Hit() as they are.",
+      "In SignalDodgeGame.OnGUI(), use HasStreakMilestone to show a separate, readable STREAK x5 label below the score. The existing round reset creates a fresh PilotState and clears the milestone.",
+      "Add a focused NUnit test to Assets/Tests/PlayMode/PilotStateTests.cs. Call Dodge() four times and assert the milestone is inactive, then call Dodge() once more and assert it is active. Preserve the existing scoring and direct-hit tests."
+    ],
+    "acceptance": [
+      "Workbench reports that the new PlayMode test passes and the existing scoring and direct-hit tests still pass.",
+      "In the Main scene Game view, STREAK x5 is absent at score 4 and appears as soon as the score reaches 5. The label is legible and does not overlap the score or the controls.",
+      "The label remains visible above score 5 and on the round-end screen if earned. Restarting with R or Space resets the score to zero and hides the label.",
+      "A signal crossing the pilot line in another lane still awards exactly one point. A same-lane hit still ends the round and freezes the score."
+    ]
+  },
+  "build": "$RUN_DIR/artifacts/build-3823cc19/Game.app",
+  "case_id": "streak-five"
+}

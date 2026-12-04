@@ -1,0 +1,38 @@
+{
+  "task": null,
+  "case_id": "round-integration",
+  "model": null,
+  "backend": null,
+  "mode": "verify_only",
+  "status": "passed",
+  "attempts": [
+    {
+      "checks": [
+        {
+          "ok": true,
+          "operation": "compile",
+          "log": "$RUN_DIR/artifacts/compile-0de18831/Editor.log",
+          "exit_code": 0
+        },
+        {
+          "ok": true,
+          "operation": "playmode",
+          "log": "$RUN_DIR/artifacts/playmode-affdf5b5/Editor.log",
+          "exit_code": 0,
+          "results": "$RUN_DIR/artifacts/playmode-affdf5b5/results.xml",
+          "passed": 3,
+          "failed": 0
+        },
+        {
+          "ok": true,
+          "operation": "build",
+          "log": "$RUN_DIR/artifacts/build-deafd819/Editor.log",
+          "exit_code": 0,
+          "build": "$RUN_DIR/artifacts/build-deafd819/Game.app"
+        }
+      ]
+    }
+  ],
+  "build": "$RUN_DIR/artifacts/build-deafd819/Game.app",
+  "elapsed_seconds": 29.034
+}

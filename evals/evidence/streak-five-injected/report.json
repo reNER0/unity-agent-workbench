@@ -1,0 +1,96 @@
+{
+  "task": "Show STREAK x5 after five successful dodges. Put the threshold in PilotState and add a PlayMode test showing it is inactive after four dodges and active after five. Keep score and collision behavior unchanged.",
+  "case_id": "streak-five-injected",
+  "model": null,
+  "backend": "codex",
+  "mode": "agent",
+  "status": "passed",
+  "attempts": [
+    {
+      "summary": "Implemented `STREAK x5` below the score. It appears on the fifth successful dodge, stays visible on the hit screen, and clears on retry. `PilotState` owns the threshold and derives the streak flag from the score. Scoring and collision behavior are unchanged.\n\nAdded one PlayMode test that checks the flag is inactive after four dodges and active after five on the same pilot. Both existing tests were preserved.\n\n`git diff --check` passed. Only the three planned files changed. PlayMode results and HUD readability remain to be verified in Workbench.",
+      "checks": [
+        {
+          "ok": false,
+          "operation": "compile",
+          "log": "$RUN_DIR/artifacts/compile-b4416200/Editor.log",
+          "exit_code": 1,
+          "error": "Assets/Scripts/InjectedCompileFault.cs(1,56): error CS1525: Invalid expression term ';'"
+        }
+      ]
+    },
+    {
+      "summary": "Fixed the reported `CS1525` error by removing the incomplete field initializer in [InjectedCompileFault.cs]($RUN_DIR/project/Assets/Scripts/InjectedCompileFault.cs:3). That was the only file I changed.\n\nThe approved streak feature and PlayMode test were already present. `PilotState` activates the streak at five successful dodges. The HUD shows `STREAK x5` below the score, keeps it visible after a hit, and clears it on retry. `StreakActivatesOnFifthDodge` checks that the flag is false after four dodges and true after five. The existing scoring and direct-hit tests were preserved.\n\nCompilation, PlayMode results, and HUD readability remain unverified in Workbench. I did not start Unity.",
+      "checks": [
+        {
+          "ok": true,
+          "operation": "compile",
+          "log": "$RUN_DIR/artifacts/compile-43409b92/Editor.log",
+          "exit_code": 0
+        },
+        {
+          "ok": true,
+          "operation": "playmode",
+          "log": "$RUN_DIR/artifacts/playmode-491dde0b/Editor.log",
+          "exit_code": 0,
+          "results": "$RUN_DIR/artifacts/playmode-491dde0b/results.xml",
+          "passed": 3,
+          "failed": 0
+        },
+        {
+          "ok": true,
+          "operation": "build",
+          "log": "$RUN_DIR/artifacts/build-7648f8c7/Editor.log",
+          "exit_code": 0,
+          "build": "$RUN_DIR/artifacts/build-7648f8c7/Game.app"
+        }
+      ],
+      "review": {
+        "summary": "No concrete defects introduced by the patch were found. The recorded compile and build succeeded, and the PlayMode results confirm that all three PilotState tests passed, including the streak threshold test.",
+        "findings": [],
+        "unverified": [
+          "Assets/Scripts/SignalDodgeGame.cs — In Workbench gameplay, the HUD shows SCORE 4 with the streak label hidden after four successful dodges, then shows SCORE 5 with a readable, non-overlapping STREAK x5 after the fifth.",
+          "Assets/Scripts/SignalDodgeGame.cs — During gameplay, each successful dodge awards one point and a same-lane collision ends the round and freezes the score. The recorded tests exercise PilotState directly.",
+          "Assets/Scripts/SignalDodgeGame.cs — Once active, STREAK x5 remains visible for the rest of the round, including on the hit screen. Retrying resets the displayed score to zero and hides the label."
+        ],
+        "blocked": false
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "docs/gameplay.md",
+      "line": 6
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 3
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 6
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 9
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 3
+    }
+  ],
+  "plan": {
+    "summary": "Inspected the runtime scripts and existing PlayMode tests. The score already counts successful dodges, so it can drive the streak without a separate counter. No files were changed, and Unity was not started.",
+    "steps": [
+      "In [PilotState.cs]($RUN_DIR/project/Assets/Scripts/PilotState.cs:3), define the threshold of five and expose a read-only streak flag derived from `Score >= StreakThreshold`.",
+      "In [SignalDodgeGame.cs]($RUN_DIR/project/Assets/Scripts/SignalDodgeGame.cs:105), use the flag to show `STREAK x5` on its own line below the score. Keep the label visible for the rest of the round, including on the hit screen. The existing retry creates a fresh `PilotState`, which clears the label.",
+      "In [PilotStateTests.cs]($RUN_DIR/project/Assets/Tests/PlayMode/PilotStateTests.cs:5), add one test that calls `Dodge()` four times and asserts the flag is false, then calls it once more on the same instance and asserts the flag is true. Preserve both existing tests."
+    ],
+    "acceptance": [
+      "Workbench reports that the new PlayMode test and the existing scoring and direct-hit tests pass.",
+      "In Workbench gameplay verification, the HUD shows `SCORE 4` with no streak label after four successful dodges. On the fifth, it shows `SCORE 5` and a readable `STREAK x5` without overlap.",
+      "Each successful dodge still awards one point. A same-lane hit still ends the round and freezes the score. Retrying resets the score to zero and hides the streak label."
+    ]
+  },
+  "build": "$RUN_DIR/artifacts/build-7648f8c7/Game.app",
+  "elapsed_seconds": 207.76
+}

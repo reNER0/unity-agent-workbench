@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "case": "streak-five",
+      "backend": "codex",
+      "runs": 1,
+      "passed_runs": 1,
+      "successful_builds": 1,
+      "repair_attempts": 0,
+      "median_elapsed_seconds": null,
+      "estimated_total_api_cost_usd": null,
+      "estimated_api_cost_per_success_usd": null,
+      "reviewed_attempts": 1,
+      "review_findings": 0,
+      "review_unverified_items": 3
+    },
+    {
+      "case": "streak-five-injected",
+      "backend": "codex",
+      "runs": 1,
+      "passed_runs": 1,
+      "successful_builds": 1,
+      "repair_attempts": 1,
+      "median_elapsed_seconds": 207.76,
+      "estimated_total_api_cost_usd": null,
+      "estimated_api_cost_per_success_usd": null,
+      "reviewed_attempts": 1,
+      "review_findings": 0,
+      "review_unverified_items": 3
+    }
+  ]
+}
