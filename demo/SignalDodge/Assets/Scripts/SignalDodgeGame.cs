@@ -49,6 +49,7 @@ namespace SignalDodge
         }
 
         internal PilotState State => state;
+        internal int Lane => lane;
 
         internal void ResetRound()
         {
@@ -63,18 +64,11 @@ namespace SignalDodge
 
         private void Update()
         {
-            if (!state.IsAlive)
-            {
-                if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Space))
-                    ResetRound();
+            if (!HandleInput(
+                Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A),
+                Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D),
+                Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Space)))
                 return;
-            }
-
-            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A))
-                lane = Mathf.Max(-1, lane - 1);
-            if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D))
-                lane = Mathf.Min(1, lane + 1);
-            pilot.position = new Vector3(lane * LaneWidth, PilotY, 0);
 
             untilSignal -= Time.deltaTime;
             if (untilSignal <= 0)
@@ -85,6 +79,23 @@ namespace SignalDodge
             }
 
             AdvanceSignals(Time.deltaTime);
+        }
+
+        internal bool HandleInput(bool left, bool right, bool restart)
+        {
+            if (!state.IsAlive)
+            {
+                if (restart)
+                    ResetRound();
+                return false;
+            }
+
+            if (left)
+                lane = Mathf.Max(-1, lane - 1);
+            if (right)
+                lane = Mathf.Min(1, lane + 1);
+            pilot.position = new Vector3(lane * LaneWidth, PilotY, 0);
+            return true;
         }
 
         internal void SpawnSignal(int signalLane, float height)

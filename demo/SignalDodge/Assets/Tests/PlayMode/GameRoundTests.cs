@@ -39,6 +39,39 @@ namespace SignalDodge.Tests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator InputStaysInRangeAndRestartsOnlyAfterAHit()
+        {
+            var game = new GameObject("Signal Dodge input test").AddComponent<SignalDodgeGame>();
+            try
+            {
+                game.State.Dodge();
+                Assert.That(game.HandleInput(left: true, right: false, restart: true), Is.True);
+                game.HandleInput(left: true, right: false, restart: false);
+                Assert.That(game.Lane, Is.EqualTo(-1));
+                Assert.That(game.State.Score, Is.EqualTo(1));
+
+                for (int step = 0; step < 3; step++)
+                    game.HandleInput(left: false, right: true, restart: false);
+                Assert.That(game.Lane, Is.EqualTo(1));
+
+                game.State.Hit();
+                Assert.That(game.HandleInput(left: true, right: false, restart: false), Is.False);
+                Assert.That(game.Lane, Is.EqualTo(1));
+                Assert.That(game.State.IsAlive, Is.False);
+
+                Assert.That(game.HandleInput(left: false, right: false, restart: true), Is.False);
+                Assert.That(game.Lane, Is.Zero);
+                Assert.That(game.State.Score, Is.Zero);
+                Assert.That(game.State.IsAlive, Is.True);
+            }
+            finally
+            {
+                Object.Destroy(game.gameObject);
+            }
+            yield return null;
+        }
+
         private static void RecordState(string phase, PilotState state)
         {
             string alive = state.IsAlive ? "true" : "false";
