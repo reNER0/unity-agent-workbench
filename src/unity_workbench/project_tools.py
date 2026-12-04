@@ -61,10 +61,13 @@ class ProjectTools:
         """Apply a unified Git patch to text assets in the working copy."""
         if len(patch) > 160000:
             raise ValueError("Patch exceeds the size limit.")
-        if any(line.startswith(("rename from ", "copy from ", "old mode ", "new mode ",
-                                "GIT binary patch"))
-               for line in patch.splitlines()):
-            raise ValueError("Use a text patch without renames, copies or mode changes.")
+        unsupported_headers = ("rename from ", "copy from ", "old mode ", "new mode ",
+                               "GIT binary patch")
+        for line in patch.splitlines():
+            if line.startswith(unsupported_headers):
+                raise ValueError("Use a text patch without renames, copies or mode changes.")
+            if line.startswith(("new file mode ", "deleted file mode ")) and not line.endswith(" 100644"):
+                raise ValueError("Only regular, non-executable files may be added or deleted.")
         stats = self.workspace.git("apply", "--numstat", "-z", "-", patch=patch)
         entries = stats.rstrip("\0").split("\0") if stats else []
         if not entries:
