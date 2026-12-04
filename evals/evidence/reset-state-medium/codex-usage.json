@@ -1,0 +1,42 @@
+[
+  {
+    "trace": "codex-1-events.jsonl",
+    "usage": {
+      "input_tokens": 57322,
+      "cached_input_tokens": 35840,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 756,
+      "reasoning_output_tokens": 66
+    }
+  },
+  {
+    "trace": "codex-2-events.jsonl",
+    "usage": {
+      "input_tokens": 56673,
+      "cached_input_tokens": 35328,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 646,
+      "reasoning_output_tokens": 0
+    }
+  },
+  {
+    "trace": "codex-3-events.jsonl",
+    "usage": {
+      "input_tokens": 105158,
+      "cached_input_tokens": 95872,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1053,
+      "reasoning_output_tokens": 49
+    }
+  },
+  {
+    "trace": "codex-4-events.jsonl",
+    "usage": {
+      "input_tokens": 45452,
+      "cached_input_tokens": 19584,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 544,
+      "reasoning_output_tokens": 42
+    }
+  }
+]

@@ -9,6 +9,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--offline-contract", action="store_true",
+                        help="Mark a local transport fixture and omit synthetic API usage")
     parser.add_argument("--case-id", help="Label a run captured before case IDs were recorded")
     args = parser.parse_args()
     run = args.run.resolve()
@@ -22,6 +24,10 @@ def main() -> None:
     report = json.loads(portable((artifacts / "report.json").read_text(encoding="utf-8")))
     if args.case_id and not report.get("case_id"):
         report["case_id"] = args.case_id
+    if args.offline_contract:
+        report["mode"] = "offline_contract"
+        report["live_openai_requests"] = 0
+        report.pop("api_usage", None)
     (output / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
                                        encoding="utf-8")
     for path in sorted(artifacts.glob("*/results.xml")):

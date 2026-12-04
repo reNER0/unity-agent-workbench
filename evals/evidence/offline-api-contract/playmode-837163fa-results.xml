@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Passed" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.0242584">
+  <test-suite type="TestSuite" id="1000" name="Signal Dodge" fullname="Signal Dodge" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.024258" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1008" name="SignalDodge.PlayMode.dll" fullname="$RUN_DIR/project/Library/ScriptAssemblies/SignalDodge.PlayMode.dll" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.021347" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="91136" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1009" name="SignalDodge" fullname="SignalDodge" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.020991" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1010" name="Tests" fullname="SignalDodge.Tests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.020770" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestFixture" id="1001" name="GameRoundTests" fullname="SignalDodge.Tests.GameRoundTests" classname="SignalDodge.Tests.GameRoundTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.018226" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1002" name="CrossingSignalsScoreHitAndReset" fullname="SignalDodge.Tests.GameRoundTests.CrossingSignalsScoreHitAndReset" methodname="CrossingSignalsScoreHitAndReset" classname="SignalDodge.Tests.GameRoundTests" runstate="Runnable" seed="575739552" result="Passed" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.011219" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[WORKBENCH_STATE {"phase":"dodge","score":1,"alive":true}
+WORKBENCH_STATE {"phase":"hit","score":1,"alive":false}
+WORKBENCH_STATE {"phase":"restart","score":0,"alive":true}
+]]></output>
+            </test-case>
+            <test-case id="1003" name="InputStaysInRangeAndRestartsOnlyAfterAHit" fullname="SignalDodge.Tests.GameRoundTests.InputStaysInRangeAndRestartsOnlyAfterAHit" methodname="InputStaysInRangeAndRestartsOnlyAfterAHit" classname="SignalDodge.Tests.GameRoundTests" runstate="Runnable" seed="1723047005" result="Passed" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.001604" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1004" name="PilotStateTests" fullname="SignalDodge.Tests.PilotStateTests" classname="SignalDodge.Tests.PilotStateTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.001737" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1007" name="DirectHitEndsTheRoundAndStopsScoring" fullname="SignalDodge.Tests.PilotStateTests.DirectHitEndsTheRoundAndStopsScoring" methodname="DirectHitEndsTheRoundAndStopsScoring" classname="SignalDodge.Tests.PilotStateTests" runstate="Runnable" seed="752779302" result="Passed" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.000866" asserts="0">
+              <properties />
+            </test-case>
+            <test-case id="1005" name="DodgingIncreasesScore" fullname="SignalDodge.Tests.PilotStateTests.DodgingIncreasesScore" methodname="DodgingIncreasesScore" classname="SignalDodge.Tests.PilotStateTests" runstate="Runnable" seed="1060436495" result="Passed" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.000071" asserts="0">
+              <properties />
+            </test-case>
+            <test-case id="1006" name="FiveDodgeStreakActivatesOnFifthDodge" fullname="SignalDodge.Tests.PilotStateTests.FiveDodgeStreakActivatesOnFifthDodge" methodname="FiveDodgeStreakActivatesOnFifthDodge" classname="SignalDodge.Tests.PilotStateTests" runstate="Runnable" seed="590703252" result="Passed" start-time="2026-12-04 13:11:09Z" end-time="2026-12-04 13:11:09Z" duration="0.000105" asserts="0">
+              <properties />
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

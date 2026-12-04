@@ -1,0 +1,82 @@
+{
+  "task": "Show the five-dodge HUD milestone.",
+  "case_id": null,
+  "model": "gpt-6.2-sol",
+  "backend": "api",
+  "configuration": null,
+  "mode": "offline_contract",
+  "baseline_tree": "218085a247679dbba33b1da99ce44ab6cad3107e",
+  "status": "passed",
+  "attempts": [
+    {
+      "summary": "Applied the published patch to the run copy.",
+      "checks": [
+        {
+          "ok": true,
+          "operation": "compile",
+          "log": "$RUN_DIR/artifacts/compile-dd5efa70/Editor.log",
+          "exit_code": 0
+        },
+        {
+          "ok": true,
+          "operation": "playmode",
+          "log": "$RUN_DIR/artifacts/playmode-837163fa/Editor.log",
+          "exit_code": 0,
+          "results": "$RUN_DIR/artifacts/playmode-837163fa/results.xml",
+          "passed": 5,
+          "failed": 0
+        },
+        {
+          "ok": true,
+          "operation": "build",
+          "log": "$RUN_DIR/artifacts/build-5e1f0936/Editor.log",
+          "exit_code": 0,
+          "build": "$RUN_DIR/artifacts/build-5e1f0936/Game.app"
+        }
+      ],
+      "review": {
+        "summary": "Local transport verified the review payload.",
+        "findings": [],
+        "unverified": [
+          "Live model review"
+        ],
+        "blocked": false
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "docs/architecture.md",
+      "line": 1
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 1
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 3
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 6
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 9
+    }
+  ],
+  "plan": {
+    "summary": "Show the five-dodge milestone",
+    "steps": [
+      "Apply the published streak patch"
+    ],
+    "acceptance": [
+      "Compilation and PlayMode tests pass"
+    ]
+  },
+  "approval_wait_seconds": 0.0,
+  "build": "$RUN_DIR/artifacts/build-5e1f0936/Game.app",
+  "elapsed_seconds": 30.909,
+  "live_openai_requests": 0
+}

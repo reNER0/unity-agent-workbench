@@ -1,0 +1,53 @@
+{
+  "task": null,
+  "case_id": null,
+  "model": null,
+  "backend": null,
+  "configuration": null,
+  "mode": "scenario",
+  "baseline_tree": "0d8402644b8b18d7dbd2a5272ce003a4ed6dd415",
+  "status": "passed",
+  "attempts": [
+    {
+      "checks": [
+        {
+          "ok": true,
+          "operation": "playmode",
+          "log": "$RUN_DIR/artifacts/playmode-509f3350/Editor.log",
+          "scenario": "SignalDodge.Tests.GameRoundTests.CrossingSignalsScoreHitAndReset",
+          "exit_code": 0,
+          "results": "$RUN_DIR/artifacts/playmode-509f3350/results.xml",
+          "passed": 1,
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "game_state": [
+    {
+      "test": "SignalDodge.Tests.GameRoundTests.CrossingSignalsScoreHitAndReset",
+      "state": {
+        "phase": "dodge",
+        "score": 1,
+        "alive": true
+      }
+    },
+    {
+      "test": "SignalDodge.Tests.GameRoundTests.CrossingSignalsScoreHitAndReset",
+      "state": {
+        "phase": "hit",
+        "score": 1,
+        "alive": false
+      }
+    },
+    {
+      "test": "SignalDodge.Tests.GameRoundTests.CrossingSignalsScoreHitAndReset",
+      "state": {
+        "phase": "restart",
+        "score": 0,
+        "alive": true
+      }
+    }
+  ],
+  "elapsed_seconds": 10.339
+}

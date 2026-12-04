@@ -1,0 +1,40 @@
+{
+  "task": null,
+  "case_id": null,
+  "model": null,
+  "backend": null,
+  "configuration": null,
+  "mode": "verify_only",
+  "baseline_tree": "218085a247679dbba33b1da99ce44ab6cad3107e",
+  "status": "passed",
+  "attempts": [
+    {
+      "checks": [
+        {
+          "ok": true,
+          "operation": "compile",
+          "log": "$RUN_DIR/artifacts/compile-fa82f692/Editor.log",
+          "exit_code": 0
+        },
+        {
+          "ok": true,
+          "operation": "playmode",
+          "log": "$RUN_DIR/artifacts/playmode-67c7b502/Editor.log",
+          "exit_code": 0,
+          "results": "$RUN_DIR/artifacts/playmode-67c7b502/results.xml",
+          "passed": 4,
+          "failed": 0
+        },
+        {
+          "ok": true,
+          "operation": "build",
+          "log": "$RUN_DIR/artifacts/build-3913d562/Editor.log",
+          "exit_code": 0,
+          "build": "$RUN_DIR/artifacts/build-3913d562/Game.app"
+        }
+      ]
+    }
+  ],
+  "build": "$RUN_DIR/artifacts/build-3913d562/Game.app",
+  "elapsed_seconds": 24.79
+}

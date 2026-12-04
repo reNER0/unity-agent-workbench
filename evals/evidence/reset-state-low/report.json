@@ -1,0 +1,120 @@
+{
+  "task": "Make Restart call a pure reset method on PilotState. Preserve game controls and signal cleanup. Add a PlayMode test that scores, takes a hit, resets, and can score again.",
+  "case_id": "reset-state",
+  "model": null,
+  "backend": "codex",
+  "configuration": "low",
+  "mode": "agent",
+  "baseline_tree": "9661b51925ff68bb647ef984f2ea337a5ed4f2f9",
+  "status": "passed",
+  "attempts": [
+    {
+      "summary": "Restart now calls `PilotState.Reset()` on the existing instance, clearing the score and reviving the pilot. Restart still removes pending signals, recenters the pilot, and restores the one-second spawn delay. Controls are unchanged.\n\nAdded two tests and kept the existing tests intact. The PlayMode test covers scoring, taking a hit, restarting with the same state instance, removing a pending signal by the next frame, and scoring again. The NUnit test covers the same state transitions directly through `PilotState`, including frozen scoring after a hit.\n\n`git diff --check` passed. Unity was not started. PlayMode results and manual control and HUD checks are pending in Workbench.",
+      "checks": [
+        {
+          "ok": true,
+          "operation": "compile",
+          "log": "$RUN_DIR/artifacts/compile-0d198799/Editor.log",
+          "exit_code": 0
+        },
+        {
+          "ok": true,
+          "operation": "playmode",
+          "log": "$RUN_DIR/artifacts/playmode-0007f92b/Editor.log",
+          "exit_code": 0,
+          "results": "$RUN_DIR/artifacts/playmode-0007f92b/results.xml",
+          "passed": 5,
+          "failed": 0
+        },
+        {
+          "ok": true,
+          "operation": "build",
+          "log": "$RUN_DIR/artifacts/build-7571c6cd/Editor.log",
+          "exit_code": 0,
+          "build": "$RUN_DIR/artifacts/build-7571c6cd/Game.app"
+        }
+      ],
+      "review": {
+        "summary": "No concrete defects introduced by the patch. The recorded compile and build succeeded, and all five PlayMode tests passed. The new restart test confirms that ResetRound preserves the PilotState instance, restores scoring after a hit, and clears a pending signal before it can affect the restarted round. The test also confirms that the pending signal’s GameObject is gone after one frame.",
+        "findings": [],
+        "unverified": [
+          "After restarting from an outer lane, the pilot returns to the center and the spawn countdown resets to one second. Assets/Scripts/SignalDodgeGame.cs:59 sets both values, but the recorded tests do not exercise an outer-lane restart or measure spawn timing.",
+          "In Workbench, R and Space each restart a round after a hit and leave it live. The tests call ResetRound directly, so they do not exercise keyboard input or verify that either key leaves a live round undisturbed.",
+          "In Workbench, A/D and Left/Right each move the pilot one lane per press and stop at the outer lanes.",
+          "The score and both prompts are legible and unclipped at the intended Game view sizes."
+        ],
+        "blocked": false
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "docs/architecture.md",
+      "line": 6
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 6
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 3
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 9
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 3
+    }
+  ],
+  "planning": {
+    "roles": [
+      "implementation",
+      "test_design"
+    ],
+    "overlap_seconds": 20.066
+  },
+  "plan": {
+    "summary": "Restart currently replaces the PilotState instance. The existing PlayMode round test covers scoring, a hit, and reset cleanup. Add a focused test for scoring again after Restart on the same state instance. No files were changed, and Unity was not started.",
+    "steps": [
+      "Add PilotState.Reset() to set Score to 0 and IsAlive to true. Keep the method independent of Unity objects, input, and rendering.",
+      "Initialize PilotState once and have SignalDodgeGame.ResetRound() call state.Reset(). Keep signal destruction, clearing the signal list, recentering the pilot, and resetting the spawn delay in ResetRound().",
+      "Add a PlayMode test that captures game.State, crosses an off-lane signal to score, crosses a same-lane signal to take a hit, calls ResetRound(), and crosses a fresh off-lane signal to score again. Keep the existing tests intact."
+    ],
+    "acceptance": [
+      "Workbench reports that the existing and new PlayMode tests pass. The new test observes score 1 while alive, score 1 after the hit, score 0 and alive after reset with the same PilotState instance, and score 1 and alive after a fresh dodge.",
+      "A signal left pending before restart cannot score or hit afterward, and its GameObject is removed by the end of the frame. The pilot returns to the center lane and the spawn countdown returns to one second.",
+      "In Workbench, R and Space each restart a round after a hit and leave a live round in progress. A/D and the arrow keys still move the pilot one lane per press within the three lane bounds."
+    ],
+    "quality_plan": {
+      "test_cases": [
+        "Extend the existing CrossingSignalsScoreHitAndReset PlayMode test. Capture game.State before spawning signals. Advance an off-lane signal across the pilot line and assert score 1 and alive. Advance a same-lane signal across the line and assert score 1 and dead. Queue an old same-lane signal, call ResetRound, and assert the same PilotState instance is alive with score 0. Advance signals and assert those values still hold. Spawn a fresh off-lane signal, advance it across the line, and assert score 1 and alive.",
+        "Verify signal object cleanup by retaining the queued signal's GameObject reference and checking that it compares equal to null after a frame. Disable the game component during the test so Update cannot spawn signals during the frame wait, and defer fixture teardown until after the assertion.",
+        "Keep the existing PilotState scoring and direct-hit tests. Add a plain NUnit test in the PlayMode assembly that exercises the pure reset method on one PilotState instance and asserts the sequence of score and alive values: (1, true) after Dodge, (1, false) after Hit and another Dodge, (0, true) after Reset, and (1, true) after another Dodge."
+      ],
+      "regression_risks": [
+        "ResetRound currently creates PilotState during Awake. Moving construction out of ResetRound must still initialize state before Awake calls it, or the initial round can fail before input or HUD rendering.",
+        "Replacing PilotState during restart would pass score and alive assertions while leaving existing references pointed at the dead round. Assert reference identity across restart.",
+        "Signal tracking and GameObject destruction are separate. A stale tracked signal can affect the new round, and an untracked GameObject can remain visible.",
+        "Moving reset responsibilities can leave the pilot in the previous lane, carry over the old spawn timer, or allow restart input to clear a live round."
+      ],
+      "manual_checks": [
+        "In the Game view, verify A/D and Left/Right each move one lane per press and repeated presses stop at the outer lanes. With a nonzero score in a live round, press R and Space separately and confirm the score, lane, and on-screen signals continue normally.",
+        "On separate rounds, take a hit in an outer lane with a nonzero score and a visible signal still on screen. Verify the score freezes and the retry prompt is readable. Restart once with R and once with Space. Each key should recenter the pilot, show score 0, clear old signals by the next rendered frame, restore the movement prompt, and allow a fresh signal to appear after roughly one second of game time.",
+        "At the intended Game view sizes, inspect the score and both prompts for legibility and clipping. The proposed PlayMode assertions cover state and object lifetime. Visual inspection is pending, and no tests were executed."
+      ]
+    }
+  },
+  "approval_wait_seconds": 67.577,
+  "build": "$RUN_DIR/artifacts/build-7571c6cd/Game.app",
+  "codex_usage": {
+    "reported_turns": 4,
+    "input_tokens": 284838,
+    "cached_input_tokens": 209792,
+    "output_tokens": 2759,
+    "reasoning_output_tokens": 29
+  },
+  "elapsed_seconds": 181.017
+}

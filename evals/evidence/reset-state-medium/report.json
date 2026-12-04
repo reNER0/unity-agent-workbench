@@ -1,0 +1,118 @@
+{
+  "task": "Make Restart call a pure reset method on PilotState. Preserve game controls and signal cleanup. Add a PlayMode test that scores, takes a hit, resets, and can score again.",
+  "case_id": "reset-state",
+  "model": null,
+  "backend": "codex",
+  "configuration": "medium",
+  "mode": "agent",
+  "baseline_tree": "9661b51925ff68bb647ef984f2ea337a5ed4f2f9",
+  "status": "passed",
+  "attempts": [
+    {
+      "summary": "Restart now calls `PilotState.Reset()` on the existing instance. The reset clears the score and revives the pilot without depending on Unity. `ResetRound()` still removes old signals, recenters the pilot, and restores the one-second spawn delay. Movement and restart input handling were preserved.\n\nAdded a PlayMode test that scores, takes a hit, verifies scoring is frozen, resets, and scores again. Extended the existing round test to assert that restart retains the same state instance, the queued signal has no effect after reset, and a fresh dodge scores exactly one point. All existing assertions were retained.\n\n`git diff --check` passed. PlayMode and gameplay verification remain pending in Workbench.",
+      "checks": [
+        {
+          "ok": true,
+          "operation": "compile",
+          "log": "$RUN_DIR/artifacts/compile-c336df8b/Editor.log",
+          "exit_code": 0
+        },
+        {
+          "ok": true,
+          "operation": "playmode",
+          "log": "$RUN_DIR/artifacts/playmode-cf6a4acd/Editor.log",
+          "exit_code": 0,
+          "results": "$RUN_DIR/artifacts/playmode-cf6a4acd/results.xml",
+          "passed": 4,
+          "failed": 0
+        },
+        {
+          "ok": true,
+          "operation": "build",
+          "log": "$RUN_DIR/artifacts/build-ebb82d95/Editor.log",
+          "exit_code": 0,
+          "build": "$RUN_DIR/artifacts/build-ebb82d95/Game.app"
+        }
+      ],
+      "review": {
+        "summary": "No concrete defects introduced by the patch. The recorded compile and build succeeded, and all four PlayMode tests passed. The tests cover the requested score and alive-state transitions, confirm that ResetRound retains the original PilotState, and show that the queued signal has no gameplay effect after reset while a fresh dodge scores once.",
+        "findings": [],
+        "unverified": [
+          "Workbench gameplay evidence is missing for R and Space. Each key must restart a dead round, visibly remove old signals after Unity processes deferred destruction, recenter the pilot, and restore the one-second spawn delay. Both keys must leave live play uninterrupted. See Assets/Scripts/SignalDodgeGame.cs:53 and Assets/Scripts/SignalDodgeGame.cs:64.",
+          "Workbench gameplay evidence is missing that A/D and Left/Right move the pilot one lane per press and stop at the outer lanes. See Assets/Scripts/SignalDodgeGame.cs:73.",
+          "The manual HUD checks remain unverified. After restart, the HUD should show a readable score of 0 and restore the movement prompt, then show 1 after the first fresh dodge. See Assets/Scripts/SignalDodgeGame.cs:117."
+        ],
+        "blocked": false
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "docs/architecture.md",
+      "line": 6
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 6
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 3
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 9
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 3
+    }
+  ],
+  "planning": {
+    "roles": [
+      "implementation",
+      "test_design"
+    ],
+    "overlap_seconds": 24.875
+  },
+  "plan": {
+    "summary": "Restart currently replaces the `PilotState` instance. The plan is to reset that instance in place and preserve the existing round cleanup and controls. This was a read-only inspection. No files were changed, and Unity was not started.",
+    "steps": [
+      "Add `PilotState.Reset()` to set `Score` to `0` and `IsAlive` to `true`. Keep the method independent of Unity, input, and scene objects.",
+      "Initialize `SignalDodgeGame`’s `PilotState` once and call `state.Reset()` from `ResetRound()`. Keep signal destruction and list clearing, pilot recentering, and the one-second spawn delay in `ResetRound()`. Keep the existing input handling.",
+      "Add a focused test to `Assets/Tests/PlayMode/PilotStateTests.cs` that dodges, takes a hit, attempts to score while dead, resets, and dodges again. Add a reference-identity assertion to the existing `GameRoundTests` test so it also catches replacement of the state instance. Retain all existing assertions."
+    ],
+    "acceptance": [
+      "Workbench’s PlayMode suite passes. The new test observes score `1` after the first dodge, a dead pilot with score still `1` after the hit and attempted dodge, a live pilot with score `0` immediately after reset, and score `1` after the next dodge.",
+      "The round test verifies that `ResetRound()` retains the same `PilotState` instance and that a signal queued before reset cannot score or hit afterward.",
+      "In Workbench gameplay checks, R and Space each restart a dead round, clear old signals, recenter the pilot, and restore the initial one-second spawn delay. Both keys leave a live round running. A/D and the arrow keys still move the pilot one lane at a time within the three-lane bounds."
+    ],
+    "quality_plan": {
+      "test_cases": [
+        "Add a PilotState test in the PlayMode suite. Dodge once and assert score 1. Take a hit, attempt another dodge, and assert dead with score 1. Call Reset on the same instance and assert alive with score 0. Dodge again and assert score 1.",
+        "Extend CrossingSignalsScoreHitAndReset. Keep the existing off-lane score and center-lane hit assertions, then queue a center-lane signal before calling ResetRound. Assert that game.State is the original instance and that advancing signals leaves the pilot alive at score 0. Spawn one fresh off-lane signal, advance it across the pilot line, and assert alive with score exactly 1.",
+        "Keep the existing PilotState scoring and direct-hit tests as regression coverage."
+      ],
+      "regression_risks": [
+        "Replacing PilotState during restart can produce the expected score and alive flag while leaving existing references pointed at the dead state.",
+        "Signal cleanup has two observable effects. Old signals must leave the active list immediately and their GameObjects must disappear after Unity processes deferred destruction.",
+        "Moving reset logic can disrupt startup initialization, the post-hit restart gate, lane recentering, or the one-second delay before spawning resumes."
+      ],
+      "manual_checks": [
+        "Inspect PilotState.Reset and its call site. Verify that Reset only sets Score to 0 and IsAlive to true, and that ResetRound calls it on the existing state while handling signal cleanup, recentering, and spawn timing.",
+        "In the Game view, verify that A/D and Left/Right move one lane per press and stop at the outer lanes. Press R and Space during live play and verify that the score, lane, and active signals persist.",
+        "Take a hit in an outer lane with another signal still visible. On separate rounds, restart with R and with Space. Verify that the pilot returns to center, old signals disappear, and the HUD shows a readable score of 0 with the movement prompt restored. Dodge a fresh signal and verify that the HUD shows 1."
+      ]
+    }
+  },
+  "approval_wait_seconds": 18.736,
+  "build": "$RUN_DIR/artifacts/build-ebb82d95/Game.app",
+  "codex_usage": {
+    "reported_turns": 4,
+    "input_tokens": 264605,
+    "cached_input_tokens": 186624,
+    "output_tokens": 2999,
+    "reasoning_output_tokens": 157
+  },
+  "elapsed_seconds": 131.583
+}
