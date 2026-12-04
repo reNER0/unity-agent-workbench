@@ -1,17 +1,23 @@
 # Unity Agent Workbench
 
-Unity Agent Workbench is a local CLI for making scoped changes to an existing Unity project. It asks GPT‑6.2 Sol for a plan, waits for approval, edits a disposable copy, then runs the Editor and records the outcome. The handoff includes a diff and evidence from Unity.
+Unity Agent Workbench is a local CLI for making scoped changes to an existing Unity project. It plans a change, waits for terminal approval, edits a disposable copy and verifies the result in Unity. Each run produces a diff and a report tied to the Editor logs and build.
 
-**Status:** local Unity verification passed on macOS with Unity 2022.3.62f2. A live OpenAI agent run is pending.
+## Choose a backend
 
-## Requirements
+| Mode | Authentication | How it edits |
+| --- | --- | --- |
+| `--backend codex` | Install Codex CLI and run `codex login` with ChatGPT | Codex plans with read-only access and edits the run copy after approval. |
+| `--backend api` | Set `OPENAI_API_KEY` for a funded OpenAI Platform project | GPT-6.2 Sol plans and edits through the Workbench function tools. |
 
-- Python 3.11 or newer and Git
-- An installed and licensed Unity Editor matching the project version, with the chosen build target installed
-- An existing Unity project with Unity Test Framework, tests for the selected mode and at least one enabled build scene
-- An OpenAI Platform API key with access to `gpt-6.2-sol`
+Codex mode uses the CLI's existing sign-in and its applicable usage limits. API mode remains the default for compatibility. Both modes use the same local Unity verification workflow.
 
-## Run
+## Quick start with Signal Dodge
+[Download the macOS demo](https://github.com/reNER0/unity-agent-workbench/releases/tag/v0.1.0). The download includes the verified streak change. The source project in the repository is the baseline you can use to reproduce that change.
+
+
+**Signal Dodge** is a three-lane 2D arcade game. Use **A/D** or the arrow keys to dodge falling signals. Press **R** or **Space** after a hit to restart. Open [the Unity project](demo/SignalDodge) in Unity Hub with **2022.3.62f2**, then open `Assets/Scenes/Main.unity` and press Play.
+
+Install the Workbench with Python 3.11+ and Git:
 
 ```bash
 python3 -m venv .venv
@@ -19,18 +25,21 @@ source .venv/bin/activate
 python -m pip install -e .
 ```
 
-Set `OPENAI_API_KEY` in your shell environment before running the CLI. The example below uses an installed macOS Editor and a standalone macOS build. Substitute your project, installed version and task.
+Set `UNITY_EDITOR` to the executable from your installed, licensed Unity Editor. For example, on macOS:
 
 ```bash
-unity-workbench \
-  --project /path/to/UnityProject \
-  --unity /Applications/Unity/Hub/Editor/6000.0.0f1/Unity.app/Contents/MacOS/Unity \
-  --task "Make the first hit consume the shield and the second deal damage" \
-  --target StandaloneOSX \
-  --tests playmode
+export UNITY_EDITOR=/Applications/Unity/Hub/Editor/2022.3.62f2/Unity.app/Contents/MacOS/Unity
+codex login status
+
+unity-workbench --backend codex \
+  --project demo/SignalDodge \
+  --unity "$UNITY_EDITOR" \
+  --task "Show STREAK x5 after five successful dodges. Add a PlayMode test for the threshold."
 ```
 
-The plan appears in the terminal for approval. The command creates a unique run folder under `.workbench/` by default. Keep the output directory outside the source Unity project.
+Use `--backend api` with `OPENAI_API_KEY` set in your environment to run the same task through the Responses API. For your own game, pass its Unity project directory, select an installed build target, and make sure it has Unity Test Framework tests and an enabled build scene.
+
+Approve the displayed plan in the terminal. The command creates a unique run folder under `.workbench/` by default. Keep the output directory outside the source Unity project.
 
 ## Verify Unity without API credits
 
@@ -44,12 +53,12 @@ CLI → snapshot → read-only plan → terminal approval → patch loop
                            diff + report ← Unity compile, tests and build
 ```
 
-The CLI uses the OpenAI Responses API with local function tools. The same project operations are available through a separate MCP stdio entry point. The orchestration code reads Unity's output directly and makes the final status decision.
+API mode exposes the shared project operations as function tools. The same operations are also available through an MCP stdio entry point. Codex mode lets the CLI edit files in the run workspace and stores its JSONL event stream. Workbench reads Unity's output directly and makes the final status decision.
 
 - `project/` contains the working Unity copy.
 - `artifacts/changes.diff` contains changes to Unity source and supported project context.
 - `artifacts/report.json` contains the approved plan, attempts and Unity results.
-- `artifacts/trace.jsonl` contains model usage and tool outcomes.
+- `artifacts/trace.jsonl` contains API model usage and tool outcomes. Codex writes `codex-*-events.jsonl` and final messages instead.
 - The per-operation folders contain Editor logs, test XML or the successful build.
 
 The default verification runs compilation, PlayMode tests and a build in that order. Use `--tests editmode` or `--tests both` to change the suite. A build requires a Unity success receipt and an output artifact. The test gate requires a readable Unity Test Framework report and at least one passing test. Review the diff and test coverage before accepting the change.
@@ -65,6 +74,8 @@ unity-workbench-mcp --run-dir /path/to/run-directory --unity /path/to/Unity
 Pass a Workbench run folder with a snapshot and artifact directory. The server provides file listing, content search, file reads, Git patch application, Editor operations and log retrieval. Use one client at a time per run folder.
 
 ## Verification status
+
+- A live Codex run signed in with ChatGPT, planned the milestone, waited for approval, changed the score state and HUD, and added a threshold test. Unity passed all three PlayMode tests and built a macOS app (Apple silicon and Intel). The packaged app was smoke-tested in a headless launch on Apple silicon. The release includes the generated source patch.
 
 - A temporary Unity project passed script compilation and one PlayMode test, then produced a macOS application that initialized the Unity engine in a headless launch.
 - A deliberately failing PlayMode assertion produced exit status 1, named the failing test in the report, and skipped the build.
