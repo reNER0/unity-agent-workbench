@@ -1,0 +1,99 @@
+{
+  "task": "Show STREAK x5 on the Signal Dodge HUD after five successful dodges. Expose a public read-only bool property named HasFiveDodgeStreak on PilotState. It must be false after four dodges, true after five, stay true after a fatal hit, and be false on restart. Preserve existing scoring and collision behavior. Add a focused PlayMode test for the milestone threshold.",
+  "case_id": "streak-contract",
+  "model": null,
+  "backend": "codex",
+  "configuration": "low",
+  "mode": "agent",
+  "baseline_tree": "9661b51925ff68bb647ef984f2ea337a5ed4f2f9",
+  "status": "passed",
+  "attempts": [
+    {
+      "summary": "Implemented `STREAK x5` beside the HUD score. The public, getter-only `PilotState.HasFiveDodgeStreak` becomes true at five successful dodges, stays true after a fatal hit, and resets with a fresh round. Existing scoring, collision, and retry behavior is preserved.\n\nAdded one PlayMode test covering the fourth and fifth dodges, the frozen score and retained streak after a fatal hit, and the cleared streak after reset. Existing tests and unrelated assets were left intact.\n\n`git diff --check` passed. Unity was not started. PlayMode results and Game view readability remain for Workbench to verify.",
+      "checks": [
+        {
+          "ok": true,
+          "operation": "compile",
+          "log": "$RUN_DIR/artifacts/compile-e155a860/Editor.log",
+          "exit_code": 0
+        },
+        {
+          "ok": true,
+          "operation": "playmode",
+          "log": "$RUN_DIR/artifacts/playmode-46890d5f/Editor.log",
+          "exit_code": 0,
+          "results": "$RUN_DIR/artifacts/playmode-46890d5f/results.xml",
+          "passed": 5,
+          "failed": 0,
+          "independent_check": {
+            "test": "SignalDodge.Tests.StreakContractTests.LiveCrossingsUnlockStreakAtFiveAndRestartClearsIt",
+            "result": "Passed"
+          }
+        },
+        {
+          "ok": true,
+          "operation": "build",
+          "log": "$RUN_DIR/artifacts/build-b6b8fb05/Editor.log",
+          "exit_code": 0,
+          "build": "$RUN_DIR/artifacts/build-b6b8fb05/Game.app"
+        }
+      ],
+      "review": {
+        "summary": "No concrete defects introduced by the patch. The recorded compile and build succeeded, and all five PlayMode tests passed, including the new streak test and the existing scoring, direct-hit, and reset tests.",
+        "findings": [],
+        "unverified": [
+          "Assets/Scripts/SignalDodgeGame.cs:125 — In the Game view, STREAK x5 is absent at score 4 and appears alongside SCORE 5 after the fifth dodge, with both labels readable and unclipped.",
+          "Assets/Scripts/SignalDodgeGame.cs:125 — The streak indicator remains visible after later dodges and on the fatal-hit screen, where the retry prompt is displayed. The tests verify that a fatal hit preserves the score and streak state.",
+          "Assets/Scripts/SignalDodgeGame.cs:64 — R and Space each restart a finished round with score 0, the streak indicator hidden, and the pilot centered. Neither key restarts a live round. The patch test calls ResetRound directly."
+        ],
+        "blocked": false
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "docs/architecture.md",
+      "line": 6
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 6
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 3
+    },
+    {
+      "path": "docs/gameplay.md",
+      "line": 9
+    },
+    {
+      "path": "docs/architecture.md",
+      "line": 1
+    }
+  ],
+  "plan": {
+    "summary": "PilotState already counts each successful dodge in Score, and restarting creates a fresh PilotState. Use that score to drive the streak indicator. No files were changed and Unity was not started.",
+    "steps": [
+      "In PilotState.cs, add the public getter-only bool property `HasFiveDodgeStreak => Score >= 5`. Leave Dodge and Hit unchanged.",
+      "In SignalDodgeGame.cs, use HasFiveDodgeStreak in OnGUI to show `STREAK x5` beside the score. Keep the indicator visible on the hit screen and let the existing round reset clear it.",
+      "In GameRoundTests.cs, add a focused PlayMode test using the existing SpawnSignal, AdvanceSignals, and ResetRound methods. Drive four off-lane crossings and assert false, then a fifth and assert true. Follow with a same-lane crossing and assert the round ends with score 5 and the property still true. Reset and assert score 0 and the property false. Keep the existing tests intact."
+    ],
+    "acceptance": [
+      "Workbench passes the new PlayMode test and the existing scoring, direct-hit, and reset tests.",
+      "In the Game view, `STREAK x5` is absent at score 4 and appears alongside `SCORE 5` after the fifth successful dodge. Both labels are readable and unclipped.",
+      "The indicator stays visible on later successful dodges and after a fatal hit. The fatal hit freezes the score and shows the existing retry prompt.",
+      "Pressing R or Space after a hit starts a fresh round with score 0, no streak indicator, and the pilot centered. Neither key restarts a live round."
+    ]
+  },
+  "approval_wait_seconds": 33.941,
+  "build": "$RUN_DIR/artifacts/build-b6b8fb05/Game.app",
+  "codex_usage": {
+    "reported_turns": 3,
+    "input_tokens": 223231,
+    "cached_input_tokens": 170112,
+    "output_tokens": 1868,
+    "reasoning_output_tokens": 0
+  },
+  "elapsed_seconds": 136.933
+}

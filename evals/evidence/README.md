@@ -21,7 +21,7 @@ Both runs used the same streak task, Unity 2022.3.62f2, baseline tree `9661b519`
 | [Low](streak-contract-low/report.json) | 5/5 | 0 | 104.3 s | 159,862 | 107,008 | 1,690 |
 | [Medium](streak-contract-medium/report.json) | 5/5 | 0 | 203.5 s | 812,156 | 734,720 | 4,556 |
 
-This is one run per setting. The two runs overlapped on one Mac, so these times include shared-machine effects. The medium reviewer made more inspection calls, including a long check of Unity's editor assemblies. The automatable behavior passed at both efforts; HUD readability and manual input still require visual verification. Token counts are observations from Codex, with no API prices attached.
+These are the initial runs. They overlapped on one Mac, so the times include shared-machine effects. The medium reviewer made more inspection calls, including a long check of Unity's editor assemblies. The automatable behavior passed at both efforts; HUD readability and manual input still require visual verification. Token counts are observations from Codex, with no API prices attached.
 
 ## Parallel planning for restart
 
@@ -33,3 +33,13 @@ Both configurations used the same restart task and the same Unity project tree. 
 | [Medium effort](reset-state-medium/report.json) | 24.875 s | 4 passed | Passed |
 
 The agents chose different additional tests. The shared baseline suite passed in both runs, and the difference in test count is not a quality ranking.
+
+
+### Repeatability check
+
+The exact streak task, same Unity baseline, independent test and original runner were rerun once at each effort. The independent test passed both times at each setting, and both settings produced two successful builds. These are small-sample observations.
+
+| Effort | Successful runs | Independent check | Built player | Second run |
+| --- | ---: | ---: | ---: | --- |
+| Low | 2/2 | 2/2 | 2/2 | [Report](streak-contract-low-repeat/report.json) |
+| Medium | 2/2 | 2/2 | 2/2 | [Report](streak-contract-medium-repeat/report.json) |

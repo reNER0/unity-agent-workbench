@@ -23,7 +23,7 @@
       "review_unverified_items": 3
     },
     {
-      "case": "streak-contract",
+      "case": "reset-state",
       "backend": "codex",
       "configuration": "low",
       "runs": 1,
@@ -33,21 +33,21 @@
       "baseline_trees": [
         "9661b51925ff68bb647ef984f2ea337a5ed4f2f9"
       ],
-      "median_elapsed_seconds": 125.444,
-      "median_seconds_excluding_approval": 104.266,
-      "independent_checks_attempted": 1,
-      "independent_checks_passed": 1,
+      "median_elapsed_seconds": 181.017,
+      "median_seconds_excluding_approval": 113.44,
+      "independent_checks_attempted": 0,
+      "independent_checks_passed": 0,
       "estimated_total_api_cost_usd": null,
       "estimated_api_cost_per_success_usd": null,
       "codex_runs_with_usage": 1,
-      "median_codex_input_tokens": 159862,
-      "median_codex_output_tokens": 1690,
+      "median_codex_input_tokens": 284838,
+      "median_codex_output_tokens": 2759,
       "reviewed_attempts": 1,
       "review_findings": 0,
-      "review_unverified_items": 2
+      "review_unverified_items": 4
     },
     {
-      "case": "streak-contract",
+      "case": "reset-state",
       "backend": "codex",
       "configuration": "medium",
       "runs": 1,
@@ -57,18 +57,66 @@
       "baseline_trees": [
         "9661b51925ff68bb647ef984f2ea337a5ed4f2f9"
       ],
-      "median_elapsed_seconds": 210.482,
-      "median_seconds_excluding_approval": 203.474,
-      "independent_checks_attempted": 1,
-      "independent_checks_passed": 1,
+      "median_elapsed_seconds": 131.583,
+      "median_seconds_excluding_approval": 112.847,
+      "independent_checks_attempted": 0,
+      "independent_checks_passed": 0,
       "estimated_total_api_cost_usd": null,
       "estimated_api_cost_per_success_usd": null,
       "codex_runs_with_usage": 1,
-      "median_codex_input_tokens": 812156,
-      "median_codex_output_tokens": 4556,
+      "median_codex_input_tokens": 264605,
+      "median_codex_output_tokens": 2999,
       "reviewed_attempts": 1,
+      "review_findings": 0,
+      "review_unverified_items": 3
+    },
+    {
+      "case": "streak-contract",
+      "backend": "codex",
+      "configuration": "low",
+      "runs": 2,
+      "passed_runs": 2,
+      "successful_builds": 2,
+      "repair_attempts": 0,
+      "baseline_trees": [
+        "9661b51925ff68bb647ef984f2ea337a5ed4f2f9"
+      ],
+      "median_elapsed_seconds": 131.1885,
+      "median_seconds_excluding_approval": 103.629,
+      "independent_checks_attempted": 2,
+      "independent_checks_passed": 2,
+      "estimated_total_api_cost_usd": null,
+      "estimated_api_cost_per_success_usd": null,
+      "codex_runs_with_usage": 2,
+      "median_codex_input_tokens": 191546.5,
+      "median_codex_output_tokens": 1779.0,
+      "reviewed_attempts": 2,
+      "review_findings": 0,
+      "review_unverified_items": 5
+    },
+    {
+      "case": "streak-contract",
+      "backend": "codex",
+      "configuration": "medium",
+      "runs": 2,
+      "passed_runs": 2,
+      "successful_builds": 2,
+      "repair_attempts": 0,
+      "baseline_trees": [
+        "9661b51925ff68bb647ef984f2ea337a5ed4f2f9"
+      ],
+      "median_elapsed_seconds": 187.1845,
+      "median_seconds_excluding_approval": 168.029,
+      "independent_checks_attempted": 2,
+      "independent_checks_passed": 2,
+      "estimated_total_api_cost_usd": null,
+      "estimated_api_cost_per_success_usd": null,
+      "codex_runs_with_usage": 2,
+      "median_codex_input_tokens": 582933.0,
+      "median_codex_output_tokens": 3664.0,
+      "reviewed_attempts": 2,
       "review_findings": 1,
-      "review_unverified_items": 2
+      "review_unverified_items": 5
     },
     {
       "case": "streak-five",
