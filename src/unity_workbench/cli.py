@@ -1,0 +1,114 @@
+"""Command line entry point for Unity Agent Workbench."""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from openai import OpenAIError
+
+from .agent import MODEL, Agent
+from .project_tools import ProjectTools
+from .unity import BUILD_TARGETS, Unity
+from .workspace import create_workspace
+
+
+def _positive(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
+
+
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", type=Path, required=True, help="Unity project directory")
+    parser.add_argument("--task", required=True, help="Describe the requested change")
+    parser.add_argument("--unity", type=Path, required=True, help="Unity Editor executable")
+    parser.add_argument("--runs", type=Path, default=Path(".workbench"), help="Output directory")
+    parser.add_argument("--target", choices=BUILD_TARGETS, default="StandaloneOSX")
+    parser.add_argument("--tests", choices=("editmode", "playmode", "both"), default="playmode")
+    parser.add_argument("--timeout", type=_positive, default=600, help="Seconds per Unity invocation")
+    parser.add_argument("--repairs", type=int, choices=range(3), default=1)
+    return parser.parse_args()
+
+
+def _write_json(path: Path, value: dict) -> None:
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _execute(args: argparse.Namespace) -> int:
+    if not os.environ.get("OPENAI_API_KEY"):
+        raise ValueError("Set OPENAI_API_KEY before starting a run.")
+    source = args.project.resolve()
+    editor = args.unity.resolve()
+    if not editor.is_file() or not os.access(editor, os.X_OK):
+        raise ValueError("--unity must point to an executable Unity Editor.")
+    workspace = create_workspace(source, args.runs.resolve())
+    (workspace.root / "baseline.txt").write_text(workspace.base_tree + "\n", encoding="utf-8")
+    print(f"Run directory: {workspace.root}", flush=True)
+
+    report = {"task": args.task, "model": MODEL, "status": "incomplete", "attempts": []}
+    unity = Unity(workspace, editor, args.target, args.timeout)
+    tools = ProjectTools(unity)
+    operations = ["compile"]
+    operations.extend(["editmode", "playmode"] if args.tests == "both" else [args.tests])
+    operations.append("build")
+
+    try:
+        agent = Agent(tools, workspace.artifacts / "trace.jsonl")
+        plan = json.loads(agent.run(args.task, planning=True))
+        report["plan"] = plan
+        print(json.dumps(plan, ensure_ascii=False, indent=2))
+        if not sys.stdin.isatty() or input("Apply this plan to the workspace? [y/N] ").strip().lower() != "y":
+            report["status"] = "declined"
+            return 2
+
+        prompt = json.dumps({"task": args.task, "approved_plan": plan}, ensure_ascii=False)
+        for attempt in range(args.repairs + 1):
+            print(f"Implementation attempt {attempt + 1}", flush=True)
+            record = {"summary": agent.run(prompt), "checks": []}
+            report["attempts"].append(record)
+            for operation in operations:
+                print(f"Unity: {operation}", flush=True)
+                evidence = unity.execute(operation)
+                record["checks"].append(evidence)
+                if not evidence["ok"]:
+                    prompt = json.dumps(
+                        {"task": args.task, "approved_plan": plan, "failed_check": evidence,
+                         "instruction": "Inspect the current copy and fix the reported failure."},
+                        ensure_ascii=False,
+                    )
+                    break
+            else:
+                report["status"] = "passed"
+                report["build"] = evidence["build"]
+                return 0
+        report["status"] = "verification_failed"
+        return 1
+    except (OSError, ValueError, RuntimeError, OpenAIError, subprocess.SubprocessError) as error:
+        report["status"] = "error"
+        report["error"] = type(error).__name__ if isinstance(error, OpenAIError) else str(error)
+        print(report["error"], file=sys.stderr)
+        return 1
+    except (KeyboardInterrupt, EOFError):
+        report["status"] = "interrupted"
+        return 130
+    finally:
+        try:
+            diff = workspace.diff()
+            (workspace.artifacts / "changes.diff").write_text(diff, encoding="utf-8")
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            report["diff_error"] = str(error)
+        _write_json(workspace.artifacts / "report.json", report)
+        print(f"Report: {workspace.artifacts / 'report.json'}", flush=True)
+
+
+def main() -> int:
+    try:
+        return _execute(_parse_args())
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
