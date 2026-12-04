@@ -48,7 +48,9 @@ namespace SignalDodge
             ResetRound();
         }
 
-        private void ResetRound()
+        internal PilotState State => state;
+
+        internal void ResetRound()
         {
             foreach (var signal in signals)
                 Destroy(signal.gameObject);
@@ -78,16 +80,26 @@ namespace SignalDodge
             if (untilSignal <= 0)
             {
                 int nextLane = Random.Range(-1, 2);
-                signals.Add(CreateTile("Signal", new Vector3(nextLane * LaneWidth, 5, 0),
-                    new Vector2(.95f, .55f), new Color32(255, 119, 108, 255), 0));
+                SpawnSignal(nextLane, 5);
                 untilSignal = Mathf.Max(.48f, 1.1f - state.Score * .025f);
             }
 
+            AdvanceSignals(Time.deltaTime);
+        }
+
+        internal void SpawnSignal(int signalLane, float height)
+        {
+            signals.Add(CreateTile("Signal", new Vector3(signalLane * LaneWidth, height, 0),
+                new Vector2(.95f, .55f), new Color32(255, 119, 108, 255), 0));
+        }
+
+        internal void AdvanceSignals(float seconds)
+        {
             for (int index = signals.Count - 1; index >= 0; index--)
             {
                 var signal = signals[index];
                 float previousY = signal.position.y;
-                signal.position += Vector3.down * (3.4f + state.Score * .06f) * Time.deltaTime;
+                signal.position += Vector3.down * (3.4f + state.Score * .06f) * seconds;
                 if (previousY > PilotY && signal.position.y <= PilotY)
                 {
                     if (Mathf.Abs(signal.position.x - pilot.position.x) < .5f)
