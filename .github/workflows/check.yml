@@ -54,13 +54,18 @@ jobs:
             args+=(--review-diff "$RUNNER_TEMP/workbench-review.diff")
           fi
           unity-workbench "${args[@]}"
+      - name: Prepare portable evidence
+        if: always()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for report in .workbench/ci/run-*/artifacts/report.json; do
+            run="${report%/artifacts/report.json}"
+            python scripts/export_evidence.py "$run" "$RUNNER_TEMP/workbench-evidence/$(basename "$run")"
+          done
       - name: Upload verification evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: unity-workbench-evidence
-          path: |
-            .workbench/ci/run-*/artifacts/report.json
-            .workbench/ci/run-*/artifacts/trace.jsonl
-            .workbench/ci/run-*/artifacts/*/*.log
-            .workbench/ci/run-*/artifacts/*/results.xml
+          path: ${{ runner.temp }}/workbench-evidence
