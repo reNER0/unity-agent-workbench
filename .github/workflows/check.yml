@@ -1,0 +1,66 @@
+name: Workbench checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      review_base:
+        description: Optional base commit for an API review of the Unity demo diff
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - run: python -m unittest discover -s tests -v
+
+  unity:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, unity]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - name: Compile, test, build and optionally review
+        env:
+          UNITY_EDITOR: ${{ vars.UNITY_EDITOR }}
+          REVIEW_BASE: ${{ inputs.review_base }}
+          OPENAI_API_KEY: ${{ inputs.review_base != '' && secrets.OPENAI_API_KEY || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${UNITY_EDITOR:?Set UNITY_EDITOR to the licensed runner Editor executable}"
+          args=(--verify-only --project demo/SignalDodge --unity "$UNITY_EDITOR" --runs .workbench/ci)
+          if [[ -n "$REVIEW_BASE" ]]; then
+            base="$(git rev-parse --verify --end-of-options "${REVIEW_BASE}^{commit}")"
+            git diff --relative=demo/SignalDodge "$base" HEAD -- demo/SignalDodge/Assets > "$RUNNER_TEMP/workbench-review.diff"
+            test -s "$RUNNER_TEMP/workbench-review.diff"
+            args+=(--review-diff "$RUNNER_TEMP/workbench-review.diff")
+          fi
+          unity-workbench "${args[@]}"
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-workbench-evidence
+          path: |
+            .workbench/ci/run-*/artifacts/report.json
+            .workbench/ci/run-*/artifacts/trace.jsonl
+            .workbench/ci/run-*/artifacts/*/*.log
+            .workbench/ci/run-*/artifacts/*/results.xml
