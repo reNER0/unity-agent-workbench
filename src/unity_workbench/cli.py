@@ -11,6 +11,7 @@ from openai import OpenAIError
 
 from .agent import MODEL, Agent
 from .codex_agent import CodexAgent
+from .knowledge import retrieve
 from .project_tools import ProjectTools
 from .unity import BUILD_TARGETS, Unity
 from .workspace import create_workspace
@@ -89,14 +90,19 @@ def _execute(args: argparse.Namespace) -> int:
 
         agent = (CodexAgent(workspace, args.codex) if args.backend == "codex"
                  else Agent(tools, workspace.artifacts / "trace.jsonl"))
-        plan = json.loads(agent.run(args.task, planning=True))
+        notes = retrieve(workspace.project, args.task)
+        report["sources"] = [{"path": note["path"], "line": note["line"]} for note in notes]
+        for reference in report["sources"]:
+            print(f"Project context: {reference['path']}:{reference['line']}")
+        context = {"task": args.task, "retrieved_project_notes": notes}
+        plan = json.loads(agent.run(json.dumps(context, ensure_ascii=False), planning=True))
         report["plan"] = plan
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         if not sys.stdin.isatty() or input("Apply this plan to the workspace? [y/N] ").strip().lower() != "y":
             report["status"] = "declined"
             return 2
 
-        prompt = json.dumps({"task": args.task, "approved_plan": plan}, ensure_ascii=False)
+        prompt = json.dumps({**context, "approved_plan": plan}, ensure_ascii=False)
         for attempt in range(args.repairs + 1):
             print(f"Implementation attempt {attempt + 1}", flush=True)
             record = {"summary": agent.run(prompt), "checks": []}
@@ -104,7 +110,7 @@ def _execute(args: argparse.Namespace) -> int:
             if not workspace.diff():
                 record["checks"].append({"ok": False, "error": "No project changes were made."})
                 prompt = json.dumps(
-                    {"task": args.task, "approved_plan": plan,
+                    {**context, "approved_plan": plan,
                      "instruction": "No project changes were made. Apply the approved implementation."},
                     ensure_ascii=False,
                 )
@@ -116,7 +122,7 @@ def _execute(args: argparse.Namespace) -> int:
                 return 0
 
             prompt = json.dumps(
-                {"task": args.task, "approved_plan": plan, "failed_check": evidence,
+                {**context, "approved_plan": plan, "failed_check": evidence,
                  "instruction": "Inspect the current copy and fix the reported failure."},
                 ensure_ascii=False,
             )
