@@ -37,6 +37,8 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--backend", choices=("api", "codex"), default="api",
                         help="Agent backend for --task")
     parser.add_argument("--codex", default="codex", help="Codex CLI executable")
+    parser.add_argument("--codex-effort", choices=("low", "medium", "high"),
+                        help="Override the reasoning effort in Codex mode")
     parser.add_argument("--unity", type=Path, required=True, help="Unity Editor executable")
     parser.add_argument("--runs", type=Path, default=Path(".workbench"), help="Output directory")
     parser.add_argument("--target", choices=BUILD_TARGETS, default="StandaloneOSX")
@@ -53,6 +55,8 @@ def _parse_args() -> argparse.Namespace:
     options = parser.parse_args()
     if not math.isfinite(options.api_budget_usd) or options.api_budget_usd <= 0:
         parser.error("--api-budget-usd must be finite and positive")
+    if options.codex_effort and options.backend != "codex":
+        parser.error("--codex-effort requires --backend codex")
     if options.review_diff and not options.verify_only:
         parser.error("--review-diff requires --verify-only")
     if options.review and options.verify_only:
@@ -89,8 +93,9 @@ def _execute(args: argparse.Namespace) -> int:
 
     report = {"task": args.task, "case_id": args.case_id, "model": MODEL if uses_agent and args.backend == "api" else None,
               "backend": args.backend if uses_agent else None,
+              "configuration": args.codex_effort if uses_agent and args.backend == "codex" else None,
               "mode": "verify_only" if args.verify_only else "agent",
-              "status": "incomplete", "attempts": []}
+              "baseline_tree": workspace.base_tree, "status": "incomplete", "attempts": []}
     unity = Unity(workspace, editor, args.target, args.timeout)
     tools = ProjectTools(unity)
     operations = ["compile"]
@@ -100,7 +105,7 @@ def _execute(args: argparse.Namespace) -> int:
     agent = None
     try:
         if uses_agent:
-            agent = (CodexAgent(workspace, args.codex) if args.backend == "codex"
+            agent = (CodexAgent(workspace, args.codex, args.codex_effort) if args.backend == "codex"
                      else Agent(tools, workspace.artifacts / "trace.jsonl", args.api_budget_usd))
         if args.verify_only:
             checks = []
@@ -181,6 +186,8 @@ def _execute(args: argparse.Namespace) -> int:
             report["api_usage"] = {"billed_tokens": agent.tokens,
                                    "estimated_cost_usd": round(agent.estimated_cost, 6),
                                    "estimated_budget_usd": agent.budget_usd}
+        if isinstance(agent, CodexAgent):
+            report["codex_usage"] = agent.usage()
         try:
             diff = workspace.diff()
             (workspace.artifacts / "changes.diff").write_text(diff, encoding="utf-8")

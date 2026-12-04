@@ -12,13 +12,14 @@ from .workspace import Workspace
 
 
 class CodexAgent:
-    def __init__(self, workspace: Workspace, binary: str):
+    def __init__(self, workspace: Workspace, binary: str, effort: str | None = None):
         executable = shutil.which(binary)
         if not executable:
             raise ValueError("Install Codex CLI or provide its path with --codex.")
         self.binary = executable
         self.workspace = workspace
         self.turn = 0
+        self.effort = effort
         self.env = {key: value for key, value in os.environ.items()
                     if not key.startswith("OPENAI_") and key != "CODEX_API_KEY"}
         login = subprocess.run(
@@ -39,6 +40,8 @@ class CodexAgent:
             "--sandbox", mode, "--cd", str(self.workspace.project),
             "--json", "--color", "never", "--output-last-message", str(response),
         ]
+        if self.effort:
+            command += ["-c", f'model_reasoning_effort="{self.effort}"']
         if planning or reviewing:
             response_format = REVIEW_FORMAT if reviewing else PLAN_FORMAT
             schema = output / f"{response_format['name']}.schema.json"
@@ -71,3 +74,19 @@ class CodexAgent:
         if not final:
             raise RuntimeError("Codex CLI returned an empty response.")
         return final
+
+    def usage(self) -> dict:
+        keys = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
+        totals = dict.fromkeys(keys, 0)
+        completed = 0
+        for trace in self.workspace.artifacts.glob("codex-*-events.jsonl"):
+            for line in trace.read_text(encoding="utf-8").splitlines():
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if event.get("type") == "turn.completed" and event.get("usage"):
+                    completed += 1
+                    for key in keys:
+                        totals[key] += event["usage"].get(key, 0)
+        return {"reported_turns": completed, **totals}
