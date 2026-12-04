@@ -129,12 +129,14 @@ def _execute(args: argparse.Namespace) -> int:
         plan = json.loads(agent.run(json.dumps(context, ensure_ascii=False), planning=True))
         report["plan"] = plan
         print(json.dumps(plan, ensure_ascii=False, indent=2))
+        approval_started = time.monotonic()
         if args.approval_stdin:
             print("WORKBENCH_APPROVAL_REQUIRED", flush=True)
             approved = sys.stdin.readline().strip().lower() == "y"
         else:
             approved = (sys.stdin.isatty()
                         and input("Apply this plan to the workspace? [y/N] ").strip().lower() == "y")
+        report["approval_wait_seconds"] = round(time.monotonic() - approval_started, 3)
         if not approved:
             report["status"] = "declined"
             return 2
