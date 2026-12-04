@@ -98,10 +98,12 @@ namespace SignalDodge
             return true;
         }
 
-        internal void SpawnSignal(int signalLane, float height)
+        internal Transform SpawnSignal(int signalLane, float height)
         {
-            signals.Add(CreateTile("Signal", new Vector3(signalLane * LaneWidth, height, 0),
-                new Vector2(.95f, .55f), new Color32(255, 119, 108, 255), 0));
+            var signal = CreateTile("Signal", new Vector3(signalLane * LaneWidth, height, 0),
+                new Vector2(.95f, .55f), new Color32(255, 119, 108, 255), 0);
+            signals.Add(signal);
+            return signal;
         }
 
         internal void AdvanceSignals(float seconds)

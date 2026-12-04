@@ -72,6 +72,35 @@ namespace SignalDodge.Tests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator RestartDestroysQueuedSignalsAndAllowsNewScoring()
+        {
+            var game = new GameObject("Signal Dodge cleanup test").AddComponent<SignalDodgeGame>();
+            game.enabled = false;
+            try
+            {
+                var oldSignal = game.SpawnSignal(0, -2f);
+                game.State.Hit();
+
+                game.ResetRound();
+                game.AdvanceSignals(1f);
+                Assert.That(game.State.IsAlive, Is.True);
+                Assert.That(game.State.Score, Is.Zero);
+
+                yield return null;
+                Assert.That(oldSignal == null, Is.True, "The old signal GameObject should be destroyed.");
+
+                game.SpawnSignal(-1, -2f);
+                game.AdvanceSignals(1f);
+                Assert.That(game.State.IsAlive, Is.True);
+                Assert.That(game.State.Score, Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.Destroy(game.gameObject);
+            }
+        }
+
         private static void RecordState(string phase, PilotState state)
         {
             string alive = state.IsAlive ? "true" : "false";
