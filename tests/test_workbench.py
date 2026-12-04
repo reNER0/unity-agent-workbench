@@ -1,14 +1,21 @@
+import http.client
 import json
 import tempfile
+import threading
 import unittest
+from http.server import ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+
+import httpx
+from openai import OpenAI
 
 from unity_workbench.agent import Agent
 from unity_workbench.knowledge import retrieve
 from unity_workbench.project_tools import ProjectTools
 from unity_workbench.review import assess
 from unity_workbench.unity import Unity
+from unity_workbench.web import LocalRun, handler_for
 from unity_workbench.workspace import create_workspace
 
 
@@ -54,6 +61,57 @@ class WorkbenchTests(unittest.TestCase):
         cost = Agent._cost({"input_tokens": 1000, "input_tokens_details": {"cached_tokens": 500},
                             "output_tokens": 100})
         self.assertAlmostEqual(cost, .00205)
+
+
+    def test_api_round_trip_preserves_reasoning_and_tool_result(self):
+        requests = []
+
+        def transport(request):
+            payload = json.loads(request.content)
+            requests.append(payload)
+            if len(requests) == 1:
+                output = [
+                    {"type": "reasoning", "id": "rs_test", "summary": [], "encrypted_content": "test"},
+                    {"type": "function_call", "id": "fc_test", "call_id": "read_1",
+                     "name": "read_file", "arguments": '{"path":"docs/gameplay.md","start_line":1}',
+                     "status": "completed"},
+                ]
+            else:
+                history = payload["input"]
+                self.assertTrue(any(item.get("encrypted_content") == "test" for item in history))
+                self.assertTrue(any(item.get("type") == "function_call_output"
+                                    and item.get("call_id") == "read_1"
+                                    and "dodge earns" in item["output"] for item in history))
+                output = [{"type": "message", "id": "msg_test", "role": "assistant", "status": "completed",
+                           "content": [{"type": "output_text", "annotations": [],
+                                        "text": '{"summary":"Test plan","steps":[],"acceptance":[]}'}]}]
+            return httpx.Response(200, json={"id": f"resp_{len(requests)}", "created_at": 1,
+                                             "object": "response", "model": payload["model"],
+                                             "status": "completed", "output": output})
+
+        with httpx.Client(transport=httpx.MockTransport(transport)) as http:
+            client = OpenAI(api_key="local-placeholder", http_client=http, max_retries=0)
+            with patch("unity_workbench.agent.OpenAI", return_value=client):
+                agent = Agent(self.tools, self.workspace.artifacts / "trace.jsonl")
+                result = json.loads(agent.run("Inspect scoring", planning=True))
+        self.assertEqual(result["summary"], "Test plan")
+        self.assertEqual(len(requests), 2)
+
+    def test_web_rejects_post_without_session_token(self):
+        run = LocalRun(self.workspace.root, Path("/unused"))
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler_for(run, "session-token")) as server:
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                connection.request("POST", "/approval", body='{"approved":true}')
+                response = connection.getresponse()
+                self.assertEqual(response.status, 403)
+                response.read()
+                connection.close()
+            finally:
+                server.shutdown()
+                thread.join()
 
 
 if __name__ == "__main__":
